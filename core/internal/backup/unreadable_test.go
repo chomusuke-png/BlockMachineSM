@@ -64,3 +64,37 @@ func TestUnreadableFiles(t *testing.T) {
 		t.Errorf("lo que le faltaba a la copia se deja como esta: %q", got)
 	}
 }
+
+func TestSkippedFoldersStayWhenRestoring(t *testing.T) {
+	store := resticStore(t)
+	t.Parallel()
+	dir := server(t)
+	if _, err := store.Create(dir, CreateOptions{Kind: KindManual}, nil); err != nil {
+		t.Fatal(err)
+	}
+	copies, err := store.List()
+	if err != nil || len(copies) != 1 {
+		t.Fatalf("got %v (%v)", copies, err)
+	}
+	if err := store.markSkipped(copies[0].ID, []string{"plugins/Privado", "plugins/YaNoEsta"}); err != nil {
+		t.Fatal(err)
+	}
+	if copies, err = store.List(); err != nil || len(copies) != 1 {
+		t.Fatalf("got %v (%v)", copies, err)
+	}
+	inside := []string{"plugins/Privado/config.yml", "plugins/Privado/datos/jugadores.db"}
+	for _, name := range inside {
+		write(t, dir, name, "actual")
+	}
+	if _, err := store.Restore(copies[0].ID, dir, RestoreOptions{SkipMissing: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range inside {
+		if got := read(dir, name); got != "actual" {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := read(dir, "plugins/YaNoEsta"); got != "(no esta)" {
+		t.Errorf("no habia que crearla: %q", got)
+	}
+}

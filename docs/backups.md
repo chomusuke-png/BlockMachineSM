@@ -36,7 +36,7 @@ Pide el servidor detenido. La instancia vuelve a como estaba en la copia y lo qu
 
 - Si la copia es de otra versión del servidor, también se instala esa versión.
 - Si un plugin de Hangar o Modrinth ya no se puede bajar, no se cambia nada y el panel te pregunta si seguir sin él.
-- Si la copia era incompleta, los archivos que le faltaban se dejan como están.
+- Si la copia era incompleta, los archivos y carpetas que le faltaban se dejan como están.
 
 Al borrar una instancia sus copias se conservan. Para recuperarla, crea otra con el mismo nombre y restaura una desde Backups.
 

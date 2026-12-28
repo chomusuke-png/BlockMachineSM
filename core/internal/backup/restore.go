@@ -73,8 +73,7 @@ func (s Store) Restore(id, dir string, options RestoreOptions, progress Progress
 		if !fs.ValidPath(name) {
 			continue
 		}
-		err := keep(filepath.Join(dir, filepath.FromSlash(name)), filepath.Join(staged, filepath.FromSlash(name)))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := keepAll(filepath.Join(dir, filepath.FromSlash(name)), filepath.Join(staged, filepath.FromSlash(name))); err != nil {
 			return Manifest{}, err
 		}
 	}
@@ -138,6 +137,38 @@ func place(source, destination string) error {
 		return err
 	}
 	return os.Rename(source, destination)
+}
+
+// puede ser una carpeta entera. que ya no este no es un error, pero lo que falle
+// adentro si: seguir perderia el resto
+func keepAll(source, destination string) error {
+	if _, err := os.Lstat(source); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		inside, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(destination, inside)
+		switch {
+		case entry.IsDir():
+			return os.MkdirAll(target, 0755)
+		case entry.Type()&fs.ModeSymlink != 0:
+			link, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+				return err
+			}
+			return os.Symlink(link, target)
+		}
+		return keep(path, target)
+	})
 }
 
 func keep(source, destination string) error {
