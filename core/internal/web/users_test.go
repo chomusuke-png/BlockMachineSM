@@ -216,9 +216,8 @@ func TestManageRoles(t *testing.T) {
 		t.Errorf("got %d %v", status, body)
 	}
 
-	again, err := newAuth(panel.auth.path)
-	if err != nil || len(again.data.Roles) != 2 || len(again.data.Users) != 2 {
-		t.Errorf("got %+v %v", again, err)
+	if again := openAuth(t, panel.auth.path); len(again.data.Roles) != 2 || len(again.data.Users) != 2 {
+		t.Errorf("got %+v", again)
 	}
 
 	if status, _ := c.do("DELETE", "/api/roles/"+id, nil); status != http.StatusNoContent {
@@ -512,11 +511,8 @@ func TestNewInstanceDoesNotInheritAccess(t *testing.T) {
 }
 
 func TestSessionsSurviveARestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "panel_users.json")
-	first, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(t.TempDir(), "panel.db")
+	first := openAuth(t, path)
 	if err := first.setup(first.SetupToken(), "admin", adminPassword); err != nil {
 		t.Fatal(err)
 	}
@@ -524,15 +520,12 @@ func TestSessionsSurviveARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := os.ReadFile(first.sessionsPath)
-	if len(raw) == 0 || strings.Contains(string(raw), token) {
-		t.Fatalf("solo deberia guardarse el hash del token: %s", raw)
+	raw := databaseBytes(t, path)
+	if !strings.Contains(raw, hashToken(token)) || strings.Contains(raw, token) {
+		t.Fatal("solo deberia guardarse el hash del token")
 	}
 
-	second, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	second := openAuth(t, path)
 	r := httptest.NewRequest("GET", "/", nil)
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
 	if id, ok := second.sessionFor(r); !ok || !id.admin {
@@ -550,11 +543,8 @@ func TestMigratesTheSingleAdmin(t *testing.T) {
 	legacy, _ := json.Marshal(map[string]string{"username": "zumito", "password_hash": string(hash)})
 	os.WriteFile(filepath.Join(dir, "panel_auth.json"), legacy, 0600)
 
-	path := filepath.Join(dir, "panel_users.json")
-	a, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(dir, "panel.db")
+	a := openAuth(t, path)
 	if a.needsSetup() || !a.data.Users[0].Admin || a.data.Users[0].MustChange {
 		t.Fatalf("got %+v", a.data.Users)
 	}
@@ -565,9 +555,11 @@ func TestMigratesTheSingleAdmin(t *testing.T) {
 		t.Errorf("deberia quedar la copia: %v", err)
 	}
 
-	os.Remove(path)
-	if again, err := newAuth(path); err != nil || !again.needsSetup() {
-		t.Errorf("no deberia convertirla otra vez: %v", err)
+	if err := a.retireFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if again := openAuth(t, path); len(again.data.Users) != 1 {
+		t.Errorf("no deberia convertirla otra vez: %v", again.data.Users)
 	}
 }
 

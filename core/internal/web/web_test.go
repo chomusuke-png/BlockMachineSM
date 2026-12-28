@@ -135,10 +135,11 @@ func setup(t *testing.T) (*Server, *fakeServers, *client) {
 		JavaPath: "java", JarName: "server.jar", RAMGB: 4,
 		PlayitPath: filepath.Join(t.TempDir(), "playit.exe"), NgrokPath: filepath.Join(t.TempDir(), "ngrok.exe"),
 	}
-	panel, err := NewServer(config.NewStore(cfg, ""), "v-test", fake, filepath.Join(t.TempDir(), "panel_users.json"))
+	panel, err := NewServer(config.NewStore(cfg, ""), "v-test", fake, filepath.Join(t.TempDir(), "panel.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { panel.Close() })
 	panel.saveTimeout = 50 * time.Millisecond
 	panel.ops = operations{
 		install: func(dir string, req service.InstallRequest, _ string) (*instance.InstanceMeta, error) {
@@ -288,24 +289,17 @@ func TestSetupNeedsTheConsoleToken(t *testing.T) {
 
 func TestCredentialsPersistAcrossRestarts(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "panel_users.json")
-	first, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(dir, "panel.db")
+	first := openAuth(t, path)
 	if err := first.setup(first.SetupToken(), "admin", "una-clave-larga"); err != nil {
 		t.Fatal(err)
 	}
 
-	raw, _ := os.ReadFile(path)
-	if strings.Contains(string(raw), "una-clave-larga") {
+	if strings.Contains(databaseBytes(t, path), "una-clave-larga") {
 		t.Fatal("la contraseña no deberia guardarse en texto plano")
 	}
 
-	second, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	second := openAuth(t, path)
 	if second.needsSetup() || second.SetupToken() != "" {
 		t.Error("despues de reiniciar ya no deberia pedir setup")
 	}

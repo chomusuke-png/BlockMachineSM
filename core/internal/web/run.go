@@ -23,8 +23,8 @@ import (
 // lo que puede tardar en apagarse un servidor guardando el mundo, mas margen
 const shutdownTimeout = 2 * time.Minute
 
-func UsersPath() string {
-	return approot.Path("panel_users.json")
+func DatabasePath() string {
+	return approot.Path("panel.db")
 }
 
 func Run(cfg *config.Config, version string, args []string) error {
@@ -51,10 +51,11 @@ func Run(cfg *config.Config, version string, args []string) error {
 
 	store := config.NewStore(cfg, config.Path())
 	sup := supervisor.New(store)
-	panel, err := NewServer(store, version, sup, UsersPath())
+	panel, err := NewServer(store, version, sup, DatabasePath())
 	if err != nil {
 		return fmt.Errorf("no se pudieron cargar las cuentas del panel: %w", err)
 	}
+	defer panel.Close()
 
 	panel.auth.proxies = proxies
 	sup.ExtraPorts = panel.ExtraPorts
@@ -79,6 +80,10 @@ func Run(cfg *config.Config, version string, args []string) error {
 
 	if state, updated := relaunch.Opened(); updated {
 		panel.resume(state)
+	}
+	// desde aca ya no se vuelve a la version anterior, que usaba los archivos
+	if err := panel.auth.retireFiles(); err != nil {
+		return err
 	}
 	tasks, stopTasks := context.WithCancel(context.Background())
 	defer stopTasks()

@@ -19,3 +19,4 @@ core/internal/web/dist/app/
 
 # cuentas y sesiones del panel web
 panel_*.json*
+panel.db*

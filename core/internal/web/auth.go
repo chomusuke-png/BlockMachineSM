@@ -4,13 +4,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -66,12 +66,13 @@ type failure struct {
 }
 
 type auth struct {
-	path         string
-	sessionsPath string
+	path string
+	db   *sql.DB
 
 	mu       sync.Mutex
 	data     accounts
-	loaded   os.FileInfo
+	loaded   bool
+	version  int64
 	checked  time.Time
 	sessions map[string]session // por hash del token, nunca el token
 	failures map[string][]*failure
@@ -88,33 +89,41 @@ type auth struct {
 }
 
 func newAuth(path string) (*auth, error) {
-	a := &auth{
-		path:         path,
-		sessionsPath: filepath.Join(filepath.Dir(path), "panel_sessions.json"),
-		sessions:     map[string]session{},
-		failures:     map[string][]*failure{},
-		twoFactor:    newTwoFactor(),
-		now:          time.Now,
-	}
-	if err := a.migrate(); err != nil {
+	db, err := openDatabase(path)
+	if err != nil {
 		return nil, err
 	}
-	if err := a.load(); err != nil {
+	a := &auth{
+		path:      path,
+		db:        db,
+		sessions:  map[string]session{},
+		failures:  map[string][]*failure{},
+		twoFactor: newTwoFactor(),
+		now:       time.Now,
+	}
+	if err := a.start(); err != nil {
+		db.Close()
 		return nil, err
 	}
 	if len(a.data.Users) == 0 {
 		a.setupToken = randomToken(6)
 	}
-
-	// sin las sesiones guardadas solo hay que volver a entrar
-	if data, err := os.ReadFile(a.sessionsPath); err == nil {
-		stored := map[string]session{}
-		if json.Unmarshal(data, &stored) == nil {
-			a.sessions = stored
-		}
-	}
 	return a, nil
 }
+
+func (a *auth) start() error {
+	if err := a.importFiles(); err != nil {
+		return err
+	}
+	if err := a.refresh(a.db); err != nil {
+		return err
+	}
+	var err error
+	a.sessions, err = readSessions(a.db)
+	return err
+}
+
+func (a *auth) close() error { return a.db.Close() }
 
 func randomToken(bytes int) string {
 	buffer := make([]byte, bytes)
@@ -189,7 +198,11 @@ func (a *auth) setup(token, username, password string) error {
 	if err := a.checkSetup(token); err != nil {
 		return err
 	}
-	if err := a.save(accounts{Users: []*user{account}}); err != nil {
+	err = a.change(func(next *accounts) error {
+		next.Users = append(next.Users, account)
+		return nil
+	})
+	if err != nil {
 		return err
 	}
 	a.setupToken = ""
@@ -339,7 +352,7 @@ func (a *auth) saveSessions() {
 			delete(a.sessions, key)
 		}
 	}
-	_ = writePrivate(a.sessionsPath, a.sessions)
+	_ = inTransaction(a.db, func(tx *sql.Tx) error { return writeSessions(tx, a.sessions) })
 	a.sessionsSaved = a.now()
 }
 

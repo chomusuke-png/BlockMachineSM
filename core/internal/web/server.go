@@ -72,8 +72,8 @@ type Server struct {
 	saving      sync.Map // por instancia, un *sync.Mutex
 }
 
-func NewServer(store *config.Store, version string, servers Servers, authPath string) (*Server, error) {
-	a, err := newAuth(authPath)
+func NewServer(store *config.Store, version string, servers Servers, databasePath string) (*Server, error) {
+	a, err := newAuth(databasePath)
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +92,8 @@ func NewServer(store *config.Store, version string, servers Servers, authPath st
 	go s.hub.pushStatuses()
 	return s, nil
 }
+
+func (s *Server) Close() error { return s.auth.close() }
 
 func (s *Server) SetupToken() string {
 	return s.auth.SetupToken()

@@ -10,7 +10,7 @@ func Passwd(args []string) int {
 		logx.Error("Uso: msm passwd <usuario>")
 		return 2
 	}
-	password, err := web.ResetPassword(web.UsersPath(), args[0])
+	password, err := web.ResetPassword(web.DatabasePath(), args[0])
 	if err != nil {
 		logx.Error("No se pudo cambiar la contraseña: %v", err)
 		return 1
@@ -25,7 +25,7 @@ func TwoFactorOff(args []string) int {
 		logx.Error("Uso: msm 2fa-off <usuario>")
 		return 2
 	}
-	if err := web.RemoveTwoFactor(web.UsersPath(), args[0]); err != nil {
+	if err := web.RemoveTwoFactor(web.DatabasePath(), args[0]); err != nil {
 		logx.Error("No se pudo quitar la verificación en dos pasos: %v", err)
 		return 1
 	}

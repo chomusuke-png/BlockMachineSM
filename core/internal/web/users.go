@@ -1,6 +1,7 @@
 package web
 
 import (
+	"database/sql"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -21,6 +22,7 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$`)
 
 // user es una cuenta como se guarda en disco: nunca la contraseña, solo su hash
 type user struct {
+	id           int64
 	Username     string `json:"username"`
 	PasswordHash string `json:"password_hash"`
 	// cambia con la contraseña, y eso cierra las sesiones abiertas con la anterior
@@ -88,13 +90,12 @@ func (u *user) clone() *user {
 	return &copied
 }
 
-// el original queda con .bak: si siguiera igual, borrar las cuentas lo volveria a
-// convertir
-func (a *auth) migrate() error {
-	if _, err := os.Stat(a.path); !missing(err) {
+// las primeras versiones tenian una sola cuenta, en otro archivo
+func importOldest(dir string) error {
+	path, legacy := filepath.Join(dir, oldUsersFile), filepath.Join(dir, "panel_auth.json")
+	if _, err := os.Stat(path); !missing(err) {
 		return err
 	}
-	legacy := filepath.Join(filepath.Dir(a.path), "panel_auth.json")
 	data, err := os.ReadFile(legacy)
 	if missing(err) {
 		return nil
@@ -109,30 +110,23 @@ func (a *auth) migrate() error {
 	if account.Username == "" || account.PasswordHash == "" {
 		return nil
 	}
-	if err := writePrivate(a.path, accounts{Users: []*user{account}}); err != nil {
+	if err := writePrivate(path, accounts{Users: []*user{account}}); err != nil {
 		return err
 	}
 	return os.Rename(legacy, legacy+".bak")
 }
 
-func (a *auth) load() error {
-	info, err := os.Stat(a.path)
-	if missing(err) {
-		return nil
+// refresh vuelve a leer las cuentas si las cambio otro programa
+func (a *auth) refresh(db querier) error {
+	version, err := dataVersion(db)
+	if err != nil || (a.loaded && version == a.version) {
+		return err
 	}
+	found, err := readAccounts(db)
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(a.path)
-	if err != nil {
-		return err
-	}
-	var stored accounts
-	if err := json.Unmarshal(data, &stored); err != nil {
-		return err
-	}
-	a.data = stored
-	a.loaded = info
+	a.data, a.version, a.loaded = found, version, true
 	return nil
 }
 
@@ -141,20 +135,27 @@ func (a *auth) reload(now bool) {
 		return
 	}
 	a.checked = a.now()
-	info, err := os.Stat(a.path)
-	if err != nil || (a.loaded != nil && info.ModTime().Equal(a.loaded.ModTime()) && info.Size() == a.loaded.Size()) {
-		return
-	}
-	_ = a.load()
+	_ = a.refresh(a.db)
 }
 
-func (a *auth) save(next accounts) error {
-	if err := writePrivate(a.path, next); err != nil {
-		return err
+// change guarda lo que edit cambie en next, todo o nada. edit no puede consultar
+// la base, que tiene una sola conexion y ya esta tomada
+func (a *auth) change(edit func(next *accounts) error) error {
+	var next accounts
+	err := inTransaction(a.db, func(tx *sql.Tx) error {
+		if err := a.refresh(tx); err != nil {
+			return err
+		}
+		next = accounts{Roles: slices.Clone(a.data.Roles), Users: slices.Clone(a.data.Users)}
+		if err := edit(&next); err != nil {
+			return err
+		}
+		return writeAccounts(tx, a.data, next)
+	})
+	if err == nil {
+		a.data = next
 	}
-	a.data = next
-	a.loaded, _ = os.Stat(a.path)
-	return nil
+	return err
 }
 
 // find busca sin distinguir mayusculas, para que no haya un "Ana" y un "ana"
@@ -168,24 +169,23 @@ func (a *auth) find(username string) *user {
 }
 
 func (a *auth) update(username string, change func(*user) error) (*user, error) {
-	a.reload(true)
-	next := a.data
-	next.Users = slices.Clone(next.Users)
-	for i, account := range next.Users {
-		if !strings.EqualFold(account.Username, username) {
-			continue
+	var changed *user
+	err := a.change(func(next *accounts) error {
+		i := slices.IndexFunc(next.Users, func(account *user) bool { return strings.EqualFold(account.Username, username) })
+		if i < 0 {
+			return i18n.NewError(codeUserNotFound, i18n.Params{"username": username})
 		}
-		changed := account.clone()
+		changed = next.Users[i].clone()
 		if err := change(changed); err != nil {
-			return nil, err
+			return err
 		}
 		next.Users[i] = changed
 		if !hasAdmin(next.Users) {
-			return nil, i18n.NewError(codeLastAdmin, nil)
+			return i18n.NewError(codeLastAdmin, nil)
 		}
-		return changed, a.save(next)
-	}
-	return nil, i18n.NewError(codeUserNotFound, i18n.Params{"username": username})
+		return nil
+	})
+	return changed, err
 }
 
 func hasAdmin(users []*user) bool {
@@ -195,52 +195,49 @@ func hasAdmin(users []*user) bool {
 func (a *auth) create(account *user) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reload(true)
-	if a.find(account.Username) != nil {
-		return i18n.NewError(codeUserExists, i18n.Params{"username": account.Username})
-	}
-	var err error
-	if account.Instances, err = a.data.validGrants(account.Instances); err != nil {
-		return err
-	}
-	next := a.data
-	next.Users = append(slices.Clone(next.Users), account)
-	return a.save(next)
+	return a.change(func(next *accounts) error {
+		if a.find(account.Username) != nil {
+			return i18n.NewError(codeUserExists, i18n.Params{"username": account.Username})
+		}
+		var err error
+		if account.Instances, err = next.validGrants(account.Instances); err != nil {
+			return err
+		}
+		next.Users = append(next.Users, account)
+		return nil
+	})
 }
 
 func (a *auth) remove(username string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reload(true)
-	if a.find(username) == nil {
-		return i18n.NewError(codeUserNotFound, i18n.Params{"username": username})
-	}
-	next := a.data
-	next.Users = slices.DeleteFunc(slices.Clone(next.Users), func(account *user) bool {
-		return strings.EqualFold(account.Username, username)
+	err := a.change(func(next *accounts) error {
+		if a.find(username) == nil {
+			return i18n.NewError(codeUserNotFound, i18n.Params{"username": username})
+		}
+		next.Users = slices.DeleteFunc(next.Users, func(account *user) bool { return strings.EqualFold(account.Username, username) })
+		if !hasAdmin(next.Users) {
+			return i18n.NewError(codeLastAdmin, nil)
+		}
+		return nil
 	})
-	if !hasAdmin(next.Users) {
-		return i18n.NewError(codeLastAdmin, nil)
-	}
-	if err := a.save(next); err != nil {
+	if err != nil {
 		return err
 	}
 	a.saveSessions()
 	return nil
 }
 
-func withoutGrants(users []*user, drop func(instance, roleID string) bool) ([]*user, bool) {
+func withoutGrants(users []*user, drop func(instance, roleID string) bool) []*user {
 	users = slices.Clone(users)
-	changed := false
 	for i, account := range users {
 		kept := account.clone()
 		maps.DeleteFunc(kept.Instances, drop)
 		if len(kept.Instances) != len(account.Instances) {
 			users[i] = kept
-			changed = true
 		}
 	}
-	return users, changed
+	return users
 }
 
 // forgetInstance quita los roles sobre una instancia que se borro o que recien
@@ -248,23 +245,34 @@ func withoutGrants(users []*user, drop func(instance, roleID string) bool) ([]*u
 func (a *auth) forgetInstance(name string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reload(true)
-	next := a.data
-	changed := false
-	// en Windows la carpeta es la misma con otras mayusculas
-	next.Users, changed = withoutGrants(next.Users, func(existing, _ string) bool { return strings.EqualFold(existing, name) })
-	if !changed {
+	return a.change(func(next *accounts) error {
+		// en Windows la carpeta es la misma con otras mayusculas
+		next.Users = withoutGrants(next.Users, func(existing, _ string) bool { return strings.EqualFold(existing, name) })
 		return nil
+	})
+}
+
+// openAccounts es para los comandos sueltos, que pueden correr con el panel abierto
+func openAccounts(path string) (*auth, error) {
+	a, err := newAuth(path)
+	if err != nil {
+		return nil, err
 	}
-	return a.save(next)
+	// si no, al abrir el panel volveria a mandar el archivo y se perderia el cambio
+	if err := a.retireFiles(); err != nil {
+		a.close()
+		return nil, err
+	}
+	return a, nil
 }
 
 // RemoveTwoFactor es para quien perdio el celular y los codigos de respaldo
 func RemoveTwoFactor(path, username string) error {
-	a, err := newAuth(path)
+	a, err := openAccounts(path)
 	if err != nil {
 		return err
 	}
+	defer a.close()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	_, err = a.update(username, func(account *user) error {
@@ -278,10 +286,11 @@ func RemoveTwoFactor(path, username string) error {
 }
 
 func ResetPassword(path, username string) (string, error) {
-	a, err := newAuth(path)
+	a, err := openAccounts(path)
 	if err != nil {
 		return "", err
 	}
+	defer a.close()
 	password := randomToken(6)
 	hash, err := hashPassword(password)
 	if err != nil {

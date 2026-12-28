@@ -54,39 +54,41 @@ func (f accounts) role(id string) *role {
 func (a *auth) saveRole(saved *role, isNew bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reload(true)
-	next := a.data
-	next.Roles = slices.Clone(next.Roles)
-	position := -1
-	for i, each := range next.Roles {
-		if each.ID == saved.ID {
-			position = i
-		} else if strings.EqualFold(each.Name, saved.Name) {
-			return i18n.NewError(codeRoleExists, i18n.Params{"name": saved.Name})
+	return a.change(func(next *accounts) error {
+		position := -1
+		for i, each := range next.Roles {
+			if each.ID == saved.ID {
+				position = i
+			} else if strings.EqualFold(each.Name, saved.Name) {
+				return i18n.NewError(codeRoleExists, i18n.Params{"name": saved.Name})
+			}
 		}
-	}
-	switch {
-	case isNew:
-		next.Roles = append(next.Roles, saved)
-	case position < 0:
-		return i18n.NewError(codeRoleNotFound, nil)
-	default:
-		next.Roles[position] = saved
-	}
-	return a.save(next)
+		switch {
+		case isNew:
+			next.Roles = append(next.Roles, saved)
+		case position < 0:
+			return i18n.NewError(codeRoleNotFound, nil)
+		default:
+			next.Roles[position] = saved
+		}
+		return nil
+	})
 }
 
-func (a *auth) removeRole(id string) error {
+func (a *auth) removeRole(id string) (name string, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reload(true)
-	if a.data.role(id) == nil {
-		return i18n.NewError(codeRoleNotFound, nil)
-	}
-	next := a.data
-	next.Roles = slices.DeleteFunc(slices.Clone(next.Roles), func(each *role) bool { return each.ID == id })
-	next.Users, _ = withoutGrants(next.Users, func(_, assigned string) bool { return assigned == id })
-	return a.save(next)
+	err = a.change(func(next *accounts) error {
+		found := next.role(id)
+		if found == nil {
+			return i18n.NewError(codeRoleNotFound, nil)
+		}
+		name = found.Name
+		next.Roles = slices.DeleteFunc(next.Roles, func(each *role) bool { return each.ID == id })
+		next.Users = withoutGrants(next.Users, func(_, assigned string) bool { return assigned == id })
+		return nil
+	})
+	return name, err
 }
 
 type rolesView struct {
@@ -134,7 +136,7 @@ func (s *Server) storeRole(w http.ResponseWriter, r *http.Request, id string, is
 }
 
 func (s *Server) handleDeleteRole(w http.ResponseWriter, r *http.Request) {
-	if err := s.auth.removeRole(r.PathValue("role")); err != nil {
+	if _, err := s.auth.removeRole(r.PathValue("role")); err != nil {
 		writeError(w, r, err)
 		return
 	}
