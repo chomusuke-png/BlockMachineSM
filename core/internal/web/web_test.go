@@ -264,6 +264,10 @@ func TestSetupNeedsTheConsoleToken(t *testing.T) {
 	if status != http.StatusForbidden || errorCode(body) != codeSetupTokenInvalid {
 		t.Errorf("got %d %v", status, body)
 	}
+	// el codigo se mira primero: calcular el hash cuesta, y esto lo puede pedir cualquiera
+	if _, body := c.do("POST", "/api/setup", map[string]any{"token": "adivinado", "username": "admin", "password": "corta"}); errorCode(body) != codeSetupTokenInvalid {
+		t.Errorf("got %v", body)
+	}
 	status, body = c.do("POST", "/api/setup", map[string]any{"token": panel.SetupToken(), "username": "admin", "password": "corta"})
 	if errorCode(body) != codePasswordWeak {
 		t.Errorf("got %d %v", status, body)

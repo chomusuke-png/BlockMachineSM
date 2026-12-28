@@ -159,7 +159,25 @@ func (a *auth) SetupToken() string {
 	return a.setupToken
 }
 
+func (a *auth) checkSetup(token string) error {
+	if len(a.data.Users) > 0 {
+		return i18n.NewError(codeSetupDone, nil)
+	}
+	if subtle.ConstantTimeCompare([]byte(token), []byte(a.setupToken)) != 1 {
+		return i18n.NewError(codeSetupTokenInvalid, nil)
+	}
+	return nil
+}
+
 func (a *auth) setup(token, username, password string) error {
+	// antes de calcular el hash, que es lento a proposito: si no, cualquiera sin
+	// cuenta podria ocupar el procesador
+	a.mu.Lock()
+	err := a.checkSetup(token)
+	a.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	account, err := newUser(username, password)
 	if err != nil {
 		return err
@@ -168,11 +186,8 @@ func (a *auth) setup(token, username, password string) error {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if len(a.data.Users) > 0 {
-		return i18n.NewError(codeSetupDone, nil)
-	}
-	if subtle.ConstantTimeCompare([]byte(token), []byte(a.setupToken)) != 1 {
-		return i18n.NewError(codeSetupTokenInvalid, nil)
+	if err := a.checkSetup(token); err != nil {
+		return err
 	}
 	if err := a.save(accounts{Users: []*user{account}}); err != nil {
 		return err
