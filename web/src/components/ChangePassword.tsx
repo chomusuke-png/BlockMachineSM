@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
+import { PasswordInput } from './PasswordInput'
 import { ErrorAlert } from './ui'
 
 export function ChangePasswordForm({ username, temporary = false, onDone }: { username: string; temporary?: boolean; onDone?: () => void }) {
@@ -46,14 +47,12 @@ export function ChangePasswordForm({ username, temporary = false, onDone }: { us
       <div className={temporary ? 'form' : 'grid-2'}>
         <div className="form-row">
           <label htmlFor="current-password">{t(temporary ? 'account.temporary' : 'account.current')}</label>
-          <input id="current-password" type="password" className="field" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+          <PasswordInput id="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
         </div>
         <div className="form-row">
           <label htmlFor="new-password">{t('account.new')}</label>
-          <input
+          <PasswordInput
             id="new-password"
-            type="password"
-            className="field"
             value={next}
             onChange={(e) => setNext(e.target.value)}
             autoComplete="new-password"
@@ -67,10 +66,8 @@ export function ChangePasswordForm({ username, temporary = false, onDone }: { us
         </div>
         <div className="form-row">
           <label htmlFor="repeat-password">{t('account.repeat')}</label>
-          <input
+          <PasswordInput
             id="repeat-password"
-            type="password"
-            className="field"
             value={repeat}
             onChange={(e) => setRepeat(e.target.value)}
             autoComplete="new-password"

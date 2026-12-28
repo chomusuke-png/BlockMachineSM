@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, api } from '../api'
 import { ChangePasswordForm } from '../components/ChangePassword'
+import { PasswordInput } from '../components/PasswordInput'
 import { CodeField } from '../components/TwoFactor'
 import { ErrorAlert, LanguageSwitch } from '../components/ui'
 
@@ -74,10 +75,8 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
           </div>
           <div className="form-row">
             <label htmlFor="password">{t('setup.password')}</label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
-              className="field"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
@@ -187,10 +186,8 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
           </div>
           <div className="form-row">
             <label htmlFor="password">{t('login.password')}</label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
-              className="field"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"

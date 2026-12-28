@@ -1296,5 +1296,7 @@
   "audit.change.task_restart": "restart",
   "audit.change.task_start": "start",
   "audit.change.task_stop": "stop",
-  "audit.change.task_command": "command"
+  "audit.change.task_command": "command",
+  "password.show": "Show",
+  "password.hide": "Hide"
 }

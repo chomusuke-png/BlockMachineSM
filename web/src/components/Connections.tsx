@@ -5,6 +5,7 @@ import { api, type Job, type PlayitAgentTunnel, type Settings, type SettingsPatc
 import { useStream } from '../stream'
 import { PlayitClaim } from './playit'
 import { ErrorAlert } from './ui'
+import { PasswordInput } from './PasswordInput'
 
 type Tool = 'playit' | 'ngrok'
 type Save = (patch: SettingsPatch) => Promise<void>
@@ -289,10 +290,8 @@ function SecretForm({
       <ErrorAlert error={error} />
       <div className="form-row">
         <label htmlFor={id}>{label}</label>
-        <input
+        <PasswordInput
           id={id}
-          type="password"
-          className="field"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={t(saved ? 'connections.replace' : 'connections.paste')}

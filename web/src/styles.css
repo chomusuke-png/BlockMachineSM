@@ -132,6 +132,13 @@ select.field { appearance: auto; }
 .search-field > .field { padding-left: 40px; }
 .search-field > .pixel-icon, .slot > .pixel-icon { color: var(--muted); filter: none; }
 
+.password-field { position: relative; display: block; }
+.password-field > .field { padding-right: 46px; }
+.password-field > .copy-button { position: absolute; top: 5px; right: 5px; }
+.password-field > .copy-button[aria-pressed='true'] { color: var(--green); }
+/* Edge pone su propio ojo */
+.password-field > .field::-ms-reveal { display: none; }
+
 .form { display: flex; flex-direction: column; gap: 16px; }
 .form[hidden] { display: none; }
 .form-row { display: flex; flex-direction: column; gap: 6px; }

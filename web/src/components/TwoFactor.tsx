@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { CopyButton } from './CopyButton'
 import { ErrorAlert, Modal } from './ui'
+import { PasswordInput } from './PasswordInput'
 
 type Dialog = 'enable' | 'recovery' | 'disable'
 
@@ -217,7 +218,7 @@ function PasswordField({ value, onChange }: { value: string; onChange: (value: s
   return (
     <div className="form-row">
       <label htmlFor="confirm-password">{t('twoFactor.password')}</label>
-      <input id="confirm-password" type="password" className="field" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="current-password" required />
+      <PasswordInput id="confirm-password" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="current-password" required />
     </div>
   )
 }
