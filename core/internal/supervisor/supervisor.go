@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"regexp"
@@ -367,7 +368,7 @@ func (s *Supervisor) run(srv *server, p plan, instanceLock *lock.Lock) {
 			return
 		}
 
-		s.emitBy(srv.name, CodeStarting, i18n.Params{"ram": p.ramGB, "java": p.javaPath}, p.by)
+		s.emitBy(srv.name, CodeStarting, i18n.Params{"ram": p.ramGB}, p.by)
 		// si se cae, los reinicios ya no los pide nadie
 		p.by = ""
 		result := s.runOnce(srv, p)
@@ -377,7 +378,7 @@ func (s *Supervisor) run(srv *server, p plan, instanceLock *lock.Lock) {
 			s.finish(srv, StateStopped, CodeStopped, nil)
 			return
 		case result.startErr != nil:
-			params := i18n.Params{"error": result.startErr.Error()}
+			params := i18n.Params{"error": withoutPath(result.startErr).Error()}
 			s.noteCrash(srv, result, CodeStartFailed, params, nil)
 			s.giveUp(srv, CodeStartFailed, params)
 			return
@@ -442,6 +443,17 @@ func (s *Supervisor) run(srv *server, p plan, instanceLock *lock.Lock) {
 		srv.state = StateStarting
 		s.mu.Unlock()
 	}
+}
+
+// la actividad la ve gente que no tiene por que saber que hay en este equipo
+func withoutPath(err error) error {
+	if found, ok := errors.AsType[*fs.PathError](err); ok {
+		return found.Err
+	}
+	if found, ok := errors.AsType[*exec.Error](err); ok {
+		return found.Err
+	}
+	return err
 }
 
 type runResult struct {

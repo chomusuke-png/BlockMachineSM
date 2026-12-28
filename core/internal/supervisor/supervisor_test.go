@@ -876,3 +876,23 @@ func TestEventsSayWhoAsked(t *testing.T) {
 		t.Errorf("got %+v", stopped)
 	}
 }
+
+func TestEventsDoNotShowWhereJavaIs(t *testing.T) {
+	h := newHarness(t)
+	h.ready("uno", 25565, "")
+	java := filepath.Join(t.TempDir(), "carpeta-privada", "java.exe")
+	h.sup.command = func(string, string, []string) *exec.Cmd { return exec.Command(java) }
+	if err := h.sup.Start("uno", StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitClosed(t, h.sup.Wait("uno"))
+	h.waitFor("uno", CodeStartFailed)
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, event := range h.events {
+		if shown := event.Message("es") + fmt.Sprint(event.Params); strings.Contains(shown, "java.exe") || strings.Contains(shown, "carpeta-privada") {
+			t.Errorf("got %q", shown)
+		}
+	}
+}
