@@ -66,8 +66,9 @@ type failure struct {
 }
 
 type auth struct {
-	path string
-	db   *sql.DB
+	path  string
+	db    *sql.DB
+	audit *auditLog
 
 	mu       sync.Mutex
 	data     accounts
@@ -96,6 +97,7 @@ func newAuth(path string) (*auth, error) {
 	a := &auth{
 		path:      path,
 		db:        db,
+		audit:     &auditLog{db: db},
 		sessions:  map[string]session{},
 		failures:  map[string][]*failure{},
 		twoFactor: newTwoFactor(),
@@ -118,6 +120,7 @@ func (a *auth) start() error {
 	if err := a.refresh(a.db); err != nil {
 		return err
 	}
+	a.audit.prune(a.now())
 	var err error
 	a.sessions, err = readSessions(a.db)
 	return err

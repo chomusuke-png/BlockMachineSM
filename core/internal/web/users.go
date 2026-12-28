@@ -282,6 +282,9 @@ func RemoveTwoFactor(path, username string) error {
 		account.removeTwoFactor()
 		return nil
 	})
+	if err == nil {
+		a.audit.add(auditEntry{Action: "user.two_factor_off", Target: a.find(username).Username})
+	}
 	return err
 }
 
@@ -302,6 +305,9 @@ func ResetPassword(path, username string) (string, error) {
 		account.setPassword(hash, true)
 		return nil
 	})
+	if err == nil {
+		a.audit.add(auditEntry{Action: "user.password", Target: a.find(username).Username})
+	}
 	return password, err
 }
 
@@ -359,6 +365,8 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(body.Username, "")
+	audited(r).changed("admin", body.Admin)
 	account, err := newUser(body.Username, body.Password)
 	if err != nil {
 		writeError(w, r, err)
@@ -373,6 +381,9 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	s.auth.mu.Lock()
+	audited(r).Detail = grantsText(s.auth.data, account.Instances)
+	s.auth.mu.Unlock()
 	writeJSON(w, http.StatusCreated, newUserView(account))
 }
 
@@ -389,6 +400,10 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	username := r.PathValue("user")
+	entry := audited(r)
+	entry.about(username, "")
+	entry.changed("password", body.Password != nil)
+	entry.changed("twoFactorOff", body.RemoveTwoFactor)
 
 	hash := ""
 	if body.Password != nil {
@@ -418,14 +433,19 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			account.setPassword(hash, true)
 		}
 		if body.Admin != nil {
+			entry.changed("admin", *body.Admin && !account.Admin)
+			entry.changed("notAdmin", !*body.Admin && account.Admin)
 			account.Admin = *body.Admin
 		}
 		if body.Instances != nil {
+			before := account.Instances
 			grants, err := s.auth.data.validGrants(body.Instances)
 			if err != nil {
 				return err
 			}
 			account.Instances = grants
+			entry.Detail = grantsText(s.auth.data, grants)
+			entry.changed("access", !maps.Equal(before, grants))
 		}
 		if account.Admin {
 			account.Instances = nil
@@ -441,6 +461,7 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("user"), "")
 	if err := s.auth.remove(r.PathValue("user")); err != nil {
 		writeError(w, r, err)
 		return

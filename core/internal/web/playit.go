@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"minecraft-manager/internal/i18n"
@@ -274,6 +275,7 @@ func (s *Server) handlePlayitVoice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", strconv.Itoa(body.Port))
 	summary, err := s.playitInstance(r)
 	if err == nil && (body.Port <= 0 || body.Port > 65535) {
 		err = i18n.NewError("properties.port_invalid", i18n.Params{"port": body.Port})

@@ -19,6 +19,7 @@ import { InstancePage } from './pages/InstancePage'
 import { SettingsPage } from './pages/Settings'
 import { SetupWizard } from './pages/SetupWizard'
 import { UsersPage } from './pages/Users'
+import { AuditPage } from './pages/Audit'
 import { currentSection, ExtraSectionsContext, sectionGroups, sectionLabel, useExtraSections } from './serverSections'
 import { SessionContext, useSession } from './session'
 import { openProfileGroup } from './settingsSections'
@@ -183,6 +184,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             <Route path="/" element={<Dashboard />} />
             {admin && <Route path="/new" element={<SetupWizard />} />}
             {admin && <Route path="/users" element={<UsersPage />} />}
+            {admin && <Route path="/audit" element={<AuditPage />} />}
             <Route path="/instances/:name" element={<OpenInstance />} />
             <Route path="/instances/:name/setup" element={<SetupWizard />} />
             <Route path="/account" element={<AccountPage />} />

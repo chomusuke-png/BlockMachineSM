@@ -21,8 +21,8 @@ export function openProfileGroup(pathname: string, admin: boolean): ProfileGroup
   if (pathname === '/settings' || pathname.startsWith('/settings/')) {
     return { id: 'settings', title: 'nav.panelSettings', pages: visibleSections(admin).map(({ id, label }) => ({ to: `/settings/${id}`, label })) }
   }
-  if (pathname !== '/account' && pathname !== '/users') return null
+  if (!['/account', '/users', '/audit'].includes(pathname)) return null
   const pages = [{ to: '/account', label: 'account.title' }]
-  if (admin) pages.push({ to: '/users', label: 'nav.users' })
+  if (admin) pages.push({ to: '/users', label: 'nav.users' }, { to: '/audit', label: 'nav.audit' })
   return { id: 'account', title: 'nav.accounts', pages }
 }

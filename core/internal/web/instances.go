@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strings"
 
 	"minecraft-manager/internal/backup"
 	"minecraft-manager/internal/config"
@@ -198,6 +199,7 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).Instance = body.Name
 
 	if body.RAMGB < 0 {
 		writeError(w, r, i18n.NewError("settings.ram_invalid", nil))
@@ -330,6 +332,13 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	entry := audited(r)
+	entry.changed("ram", body.RAMGB != nil)
+	entry.changed("port", body.Port != nil)
+	entry.changed("tunnel", body.Tunnel != nil)
+	entry.changed("domain", body.Domain != nil)
+	entry.changed("tunnelAddress", body.TunnelAddress != nil)
+	entry.changed("openPort", body.OpenPort != nil)
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -377,6 +386,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", strings.Join(strings.Fields(body.LoaderType+" "+body.MCVersion+" "+body.LoaderVersion), " "))
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -661,6 +671,7 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", body.Command)
 	if err := s.servers.Send(r.PathValue("name"), body.Command); err != nil {
 		writeError(w, r, err)
 		return

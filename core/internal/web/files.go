@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"strings"
 	"time"
 
 	"minecraft-manager/internal/files"
@@ -44,6 +45,7 @@ func (s *Server) handleReadFile(w http.ResponseWriter, r *http.Request) {
 
 // se puede con el servidor andando: casi todo se lee recien al arrancar
 func (s *Server) handleWriteFile(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.URL.Query().Get("path"), "")
 	var body struct {
 		Content  string    `json:"content"`
 		Modified time.Time `json:"modified"`
@@ -68,6 +70,7 @@ func (s *Server) handleWriteFile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.URL.Query().Get("path"), "")
 	summary, err := instance.Get(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -121,6 +124,7 @@ func (s *Server) handleUploadFile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		saved++
+		audited(r).about(strings.Trim(audited(r).Target+", "+path.Join(query.Get("path"), part.FileName()), ", "), "")
 		s.sizes.forget(summary.Name)
 	}
 	if saved == 0 {
@@ -133,6 +137,7 @@ func (s *Server) handleUploadFile(w http.ResponseWriter, r *http.Request) {
 // handleDeleteFile pide el servidor detenido: borrarle el mundo o un .jar
 // mientras los usa lo rompe, y en Windows ademas falla a la mitad
 func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.URL.Query().Get("path"), "")
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)

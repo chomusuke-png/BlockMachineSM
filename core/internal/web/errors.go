@@ -228,6 +228,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
+	audited(r).fail(err)
 	status, body := toAPIError(err, languageOf(r))
 	writeJSON(w, status, map[string]apiError{"error": body})
 }

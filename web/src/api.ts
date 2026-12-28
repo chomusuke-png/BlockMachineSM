@@ -534,6 +534,33 @@ function withLanguage(path: string): string {
   return `${path}${separator}lang=${currentLanguage()}`
 }
 
+export interface AuditEntry {
+  id: number
+  time: string
+  username: string
+  ip: string
+  action: string
+  instance?: string
+  target?: string
+  detail?: string
+  changes?: string[]
+  error?: string
+}
+
+export interface AuditFilter {
+  user: string
+  instance: string
+  kind: string
+  failed: boolean
+}
+
+export interface AuditPageData {
+  entries: AuditEntry[]
+  more: boolean
+  users?: string[]
+  instances?: string[]
+}
+
 async function request<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   let response: Response
   const isForm = body instanceof FormData || body instanceof Blob
@@ -617,6 +644,8 @@ export const api = {
   createUser: (user: { username: string; password: string; admin: boolean; instances: Grants }) => request<User>('POST', '/api/users', user),
   updateUser: (username: string, patch: { admin?: boolean; instances?: Grants; password?: string; removeTwoFactor?: boolean }) =>
     request<User>('PATCH', `/api/users/${encode(username)}`, patch),
+  audit: ({ user, instance, kind, failed }: AuditFilter, before = 0) =>
+    request<AuditPageData>('GET', `/api/audit?${new URLSearchParams({ user, instance, kind, failed: failed ? '1' : '', before: String(before) })}`),
   roles: () => request<{ roles: Role[]; permissions: PermissionInfo[] }>('GET', '/api/roles'),
   createRole: (role: { name: string; permissions: Permission[] }) => request<Role>('POST', '/api/roles', role),
   updateRole: (id: string, role: { name: string; permissions: Permission[] }) => request<Role>('PATCH', `/api/roles/${encode(id)}`, role),

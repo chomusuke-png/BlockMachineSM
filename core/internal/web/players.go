@@ -143,6 +143,10 @@ func (s *Server) handlePlayerAction(w http.ResponseWriter, r *http.Request) {
 	}
 	// op y deop equivalen a mandar comandos: con op se tiene la consola del juego
 	action := r.PathValue("action")
+	audited(r).about(r.PathValue("player"), body.Reason)
+	if _, known := playerCommands[action]; known {
+		audited(r).Action = "player." + action
+	}
 	if (action == "op" || action == "deop") && !who(r).can(summary.Name, permConsoleSend) {
 		writeError(w, r, i18n.NewError(codeForbidden, nil))
 		return

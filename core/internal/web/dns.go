@@ -252,6 +252,7 @@ func (s *Server) handleApplyDomain(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", summary.Meta.Domain)
 	if !s.cloudflare.Configured() {
 		writeError(w, r, i18n.NewError(codeCloudflareMissing, nil))
 		return

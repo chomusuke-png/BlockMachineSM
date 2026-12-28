@@ -207,6 +207,16 @@ Cada uno cambia la suya en **Mi cuenta**, con el icono de usuario de su perfil. 
 msm passwd admin
 ```
 
+## Registro
+
+En el icono de usuario de tu perfil, **Registro** muestra quién hizo qué: entradas al panel, comandos, archivos, complementos, mundos, backups, tareas, ajustes, usuarios y roles, con la hora y la IP. Solo lo ven los administradores, y se puede filtrar por usuario, servidor, tipo o lo que falló.
+
+- También quedan los intentos sin permiso y las contraseñas incorrectas. Si el usuario no existe sale como desconocido, porque a veces lo que se escribió ahí es una contraseña.
+- Las contraseñas y claves nunca se guardan: solo que se cambiaron. Los comandos sí quedan enteros.
+- De lo que tarda, como un backup, se anota que se pidió. Cómo terminó sale en la actividad o en su sección.
+- Se guardan los últimos 180 días.
+- No incluye lo que se hace desde el [menú de consola](console-menu.md), ni las tareas cuando corren solas. `msm passwd` y `msm 2fa-off` sí quedan.
+
 ## Apariencia
 
 Se elige en Ajustes → Apariencia. El tema, la fuente y el fondo quedan en tu cuenta y te siguen a cualquier dispositivo, salvo que ahí marques que use otra apariencia. El idioma se guarda en cada navegador. Los temas son Tierra, Pizarra, Cerezo, Océano, Crimson y Amatista.

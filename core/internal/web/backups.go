@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -152,6 +153,7 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", body.Note)
 	options := backup.CreateOptions{Kind: backup.KindManual, Note: strings.TrimSpace(body.Note)}
 	if len([]rune(options.Note)) > maxBackupNote || strings.ContainsFunc(options.Note, unicode.IsControl) {
 		writeError(w, r, i18n.NewError(codeBackupNoteInvalid, i18n.Params{"max": maxBackupNote}))
@@ -320,6 +322,7 @@ func (s *Server) handleKeepBackups(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", strconv.Itoa(body.Keep))
 	summary, err := instance.Get(r.PathValue("name"))
 	if err == nil {
 		_, err = schedule.Update(summary.Dir, func(plan *schedule.Plan) error { return plan.SetKeep(body.Keep) })
@@ -339,6 +342,9 @@ func (s *Server) handlePinBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(r.PathValue("backup"), "")
+	audited(r).changed("pinned", body.Pinned)
+	audited(r).changed("unpinned", !body.Pinned)
 	name, id := r.PathValue("name"), r.PathValue("backup")
 	if _, err := instance.Get(name); err != nil {
 		writeError(w, r, err)
@@ -425,6 +431,7 @@ func (s *Server) saveWorld(name, command string, timeout time.Duration) saveResu
 }
 
 func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("backup"), "")
 	var body struct {
 		SkipMissing bool `json:"skipMissing"`
 	}
@@ -513,6 +520,7 @@ func (s *Server) matchServer(before instance.Summary, manifest backup.Manifest) 
 }
 
 func (s *Server) handleDeleteBackup(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("backup"), "")
 	name, id := r.PathValue("name"), r.PathValue("backup")
 	if _, err := instance.Get(name); err != nil {
 		writeError(w, r, err)
@@ -534,6 +542,7 @@ func (s *Server) handleDeleteBackup(w http.ResponseWriter, r *http.Request) {
 
 // trae todos los archivos, asi que ademas pide poder verlos
 func (s *Server) handleDownloadBackup(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("backup"), "")
 	name := r.PathValue("name")
 	store, err := s.savedBackups(name, nil)
 	if err == nil && !who(r).can(name, permFiles) {

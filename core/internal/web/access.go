@@ -109,6 +109,13 @@ func who(r *http.Request) identity {
 type access struct {
 	level      accessLevel
 	permission permission
+	// con que nombre queda en el registro. sin ninguno, no queda
+	action string
+}
+
+func (rule access) as(action string) access {
+	rule.action = action
+	return rule
 }
 
 type accessLevel int
@@ -141,6 +148,11 @@ func (s *Server) guard(rule access, next http.HandlerFunc) http.HandlerFunc {
 		if !ok {
 			writeError(w, r, i18n.NewError(codeAuthRequired, nil))
 			return
+		}
+		if rule.action != "" {
+			var done func()
+			r, done = s.begin(r, rule.action, id)
+			defer done()
 		}
 		if err := rule.check(id, r.PathValue("name")); err != nil {
 			writeError(w, r, err)

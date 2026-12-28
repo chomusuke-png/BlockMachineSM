@@ -58,6 +58,7 @@ func (s *Server) handleChangeRules(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", rulesText(body))
 	summary, err := s.notBusy(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)

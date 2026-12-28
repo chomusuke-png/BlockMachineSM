@@ -331,6 +331,7 @@ func (s *Server) handleInstallPlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request := pluginRequest{summary: summary, source: source, project: project, version: r.URL.Query().Get("version")}
+	audited(r).about(project, strings.TrimSpace(source+" "+request.version))
 	if request.version != "" && !validPluginID(source, request.version) {
 		writeError(w, r, i18n.NewError(codeBadRequest, i18n.Params{"error": "version"}))
 		return

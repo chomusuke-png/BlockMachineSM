@@ -82,6 +82,16 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 		writeError(w, r, err)
 		return
 	}
+	entry := audited(r)
+	entry.changed("javaPath", body.JavaPath != nil)
+	entry.changed("ram", body.RAMGB != nil)
+	entry.changed("language", body.Language != nil)
+	entry.changed("updateCheck", body.DisableUpdateCheck != nil)
+	entry.changed("ngrokToken", body.NgrokAuthToken != nil)
+	entry.changed("backupsPath", body.BackupsPath != nil)
+	entry.changed("curseForgeKey", body.CurseForgeKey != nil)
+	entry.changed("cloudflareToken", body.CloudflareToken != nil)
+	entry.changed("integrations", body.DisabledIntegrations != nil)
 
 	if body.BackupsPath != nil {
 		*body.BackupsPath = strings.TrimSpace(*body.BackupsPath)
@@ -170,6 +180,7 @@ const toolJobPrefix = "tool:"
 
 func (s *Server) handleDownloadTool(w http.ResponseWriter, r *http.Request) {
 	tool := r.PathValue("tool")
+	audited(r).about(tool, "")
 	cfg := s.store.Get()
 
 	var work func() error

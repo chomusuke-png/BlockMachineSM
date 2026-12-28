@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/instance"
@@ -163,6 +164,7 @@ func (s *Server) handleIntegrationAction(w http.ResponseWriter, r *http.Request)
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(r.PathValue("integration"), strings.TrimSpace(r.PathValue("action")+" "+string(input)))
 	answer, err := found.Run(target, r.PathValue("action"), input)
 	if err != nil {
 		writeError(w, r, err)

@@ -120,6 +120,7 @@ func (s *Server) storeRole(w http.ResponseWriter, r *http.Request, id string, is
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(body.Name, permissionsText(body.Permissions))
 	saved, err := newRole(id, body.Name, body.Permissions)
 	if err == nil {
 		err = s.auth.saveRole(saved, isNew)
@@ -136,7 +137,9 @@ func (s *Server) storeRole(w http.ResponseWriter, r *http.Request, id string, is
 }
 
 func (s *Server) handleDeleteRole(w http.ResponseWriter, r *http.Request) {
-	if _, err := s.auth.removeRole(r.PathValue("role")); err != nil {
+	name, err := s.auth.removeRole(r.PathValue("role"))
+	audited(r).about(name, "")
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}

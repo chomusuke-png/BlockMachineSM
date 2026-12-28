@@ -107,6 +107,7 @@ func (s *Server) handleCreateWorld(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(body.Name, "")
 	s.changeWorlds(w, r, func(summary instance.Summary) error {
 		before := world.Active(summary.Dir)
 		version := ""
@@ -126,6 +127,7 @@ func (s *Server) handleCreateWorld(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUseWorld(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("world"), "")
 	s.changeWorlds(w, r, func(summary instance.Summary) error {
 		before, name := world.Active(summary.Dir), r.PathValue("world")
 		if err := world.Use(summary.Dir, name); err != nil {
@@ -144,6 +146,7 @@ func (s *Server) handleRenameWorld(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(r.PathValue("world"), body.Name)
 	s.changeWorlds(w, r, func(summary instance.Summary) error {
 		name := r.PathValue("world")
 		if err := world.Rename(summary.Dir, name, body.Name); err != nil {
@@ -155,6 +158,7 @@ func (s *Server) handleRenameWorld(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteWorld(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("world"), "")
 	s.changeWorlds(w, r, func(summary instance.Summary) error {
 		name := r.PathValue("world")
 		active := world.IsActive(summary.Dir, name)
@@ -178,6 +182,7 @@ func (s *Server) handleUploadWorld(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(filename, "")
 	job, err := s.jobs.start(summary.Name, "world", languageOf(r), func(report func(JobProgress)) error {
 		defer s.sizes.forget(summary.Name)
 		defer os.Remove(uploaded)
@@ -223,6 +228,7 @@ func receiveWorld(w http.ResponseWriter, r *http.Request, dir string) (path, fil
 }
 
 func (s *Server) handleDownloadWorld(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("world"), "")
 	name := r.PathValue("world")
 	summary, err := s.notBusy(r.PathValue("name"))
 	if err != nil {

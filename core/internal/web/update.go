@@ -87,6 +87,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(body.Version, "")
 	latest := s.newerRelease()
 	// tiene que ser la que se mostro, y no una que salio despues
 	if latest == nil || latest.Tag != body.Version || !s.ops.canUpdate(latest) {

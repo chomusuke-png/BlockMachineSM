@@ -159,6 +159,7 @@ func (s *Server) handleUploadAddon(w http.ResponseWriter, r *http.Request) {
 			_ = mods.ForgetModOrigin(summary.Dir, part.FileName())
 		}
 		saved++
+		audited(r).about(strings.Trim(audited(r).Target+", "+part.FileName(), ", "), "")
 	}
 	if saved == 0 {
 		writeError(w, r, i18n.NewError(codeBadRequest, i18n.Params{"error": "file"}))
@@ -189,6 +190,9 @@ func (s *Server) handleToggleAddon(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(r.PathValue("file"), "")
+	audited(r).changed("enabled", body.Enabled)
+	audited(r).changed("disabled", !body.Enabled)
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -207,6 +211,7 @@ func (s *Server) handleToggleAddon(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteAddon(w http.ResponseWriter, r *http.Request) {
+	audited(r).about(r.PathValue("file"), "")
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -234,6 +239,8 @@ func (s *Server) handleBulkAddons(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about(strings.Join(body.Files, ", "), "")
+	audited(r).changed(map[string]string{"enable": "enabled", "disable": "disabled", "delete": "deleted"}[body.Action], true)
 	summary, err := s.idle(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)
@@ -300,6 +307,7 @@ func (s *Server) handleUpdateProperties(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, err)
 		return
 	}
+	audited(r).about("", changesText(body.Changes))
 	summary, err := instance.Get(r.PathValue("name"))
 	if err != nil {
 		writeError(w, r, err)

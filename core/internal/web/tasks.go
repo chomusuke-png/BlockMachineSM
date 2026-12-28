@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -356,6 +357,15 @@ func canSchedule(r *http.Request, action schedule.Action) error {
 	return nil
 }
 
+func describeTask(r *http.Request, task schedule.Task) {
+	when := task.At
+	if when == "" {
+		when = strconv.Itoa(task.Every) + " min"
+	}
+	audited(r).about(when, task.Command)
+	audited(r).changed("task_"+string(task.Action), true)
+}
+
 func readTask(w http.ResponseWriter, r *http.Request) (schedule.Task, error) {
 	var body struct {
 		Action  schedule.Action `json:"action"`
@@ -377,6 +387,7 @@ func readTask(w http.ResponseWriter, r *http.Request) (schedule.Task, error) {
 	if err := task.Clean(); err != nil {
 		return schedule.Task{}, err
 	}
+	describeTask(r, task)
 	return task, canSchedule(r, task.Action)
 }
 
@@ -429,6 +440,7 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 		if task == nil {
 			return i18n.NewError(codeTaskNotFound, nil)
 		}
+		describeTask(r, *task)
 		if err := canSchedule(r, task.Action); err != nil {
 			return err
 		}
