@@ -29,29 +29,30 @@ import (
 )
 
 type fakeServers struct {
-	logs     func(commands []string) []supervisor.Line
-	mu       sync.Mutex
-	states   map[string]supervisor.State
-	commands []string
-	players  map[string][]string
-	startErr error
-	tunnels  map[string]string
-	notes    []string
-	crash    *supervisor.Crash
-	notices  chan supervisor.Notice
+	logs                 func(commands []string) []supervisor.Line
+	mu                   sync.Mutex
+	states               map[string]supervisor.State
+	commands             []string
+	players              map[string][]string
+	startErr             error
+	startedBy, stoppedBy string
+	tunnels              map[string]string
+	notes                []string
+	crash                *supervisor.Crash
+	notices              chan supervisor.Notice
 }
 
 func newFakeServers() *fakeServers {
 	return &fakeServers{states: map[string]supervisor.State{}, notices: make(chan supervisor.Notice, 16)}
 }
 
-func (f *fakeServers) Start(name string, _ supervisor.StartOptions) error {
+func (f *fakeServers) Start(name string, opts supervisor.StartOptions) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
 		return f.startErr
 	}
-	f.states[name] = supervisor.StateRunning
+	f.states[name], f.startedBy = supervisor.StateRunning, opts.By
 	return nil
 }
 
@@ -102,8 +103,14 @@ func (f *fakeServers) Logs(name string, after uint64) []supervisor.Line {
 	return result
 }
 
-func (f *fakeServers) Events(name string) []supervisor.Event {
-	return []supervisor.Event{{Instance: name, Code: supervisor.CodeStopped}}
+func (f *fakeServers) StopBy(name, by string) error {
+	err := f.Stop(name)
+	if err == nil {
+		f.mu.Lock()
+		f.stoppedBy = by
+		f.mu.Unlock()
+	}
+	return err
 }
 
 func (f *fakeServers) Statuses() []supervisor.Status {

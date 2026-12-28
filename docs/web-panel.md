@@ -34,7 +34,7 @@ La página principal muestra todas las instancias con su estado, y los totales d
 
 - **Consola**: la salida en vivo y un campo para mandar comandos. Si falta algo para arrancar, aparece arriba con el botón que lo resuelve. Al costado están el consumo, los datos del mundo y la conexión. Los del mundo son los días que lleva, el tiempo que estuvo corriendo, la dificultad y la semilla, y salen de lo último que guardó el servidor, así que pueden ir unos minutos atrasados.
 - **Jugadores**: expulsar, banear, dar o quitar OP y manejar la whitelist, también con gente que no está conectada. La cabeza de cada uno sale de la skin que tenga puesta con SkinsRestorer o, si no, de su cuenta en los servidores de Mojang. Los que no tienen ninguna de las dos muestran su inicial. Si SkinsRestorer usa una base de datos, el panel no ve sus skins. Las acciones necesitan el servidor corriendo, porque se mandan como comandos a su consola; las listas se ven igual con el servidor detenido. También están todos los que han entrado alguna vez, con sus horas jugadas, muertes y última visita. Al tocar a uno se abre su ficha: qué mina, fabrica y mata más, de qué muere, cuánto viajó y más. Sale de las estadísticas que guarda el juego cada pocos minutos, desde Minecraft 1.13. Los nombres de bloques y mobs en español se bajan de Mojang la primera vez, y a Mojang se le pregunta también el nombre de las cuentas que el servidor ya no recuerda.
-- **Actividad**: arranques, caídas, entradas y salidas de jugadores. Guarda los últimos 200 eventos desde que se abrió el panel.
+- **Actividad**: arranques, caídas, entradas y salidas de jugadores. Dice también quién inició o detuvo el servidor desde el panel. Guarda los últimos 30 días, aunque cierres el panel.
 - **Complementos**: plugins y mods, ver [más abajo](#complementos).
 - **Mundos**: subir, crear, descargar, elegir cuál usa el servidor y cambiar sus reglas, ver [más abajo](#mundos).
 - **Archivos**: toda la carpeta de la instancia. Se editan los archivos de texto de hasta 1 MB, y se puede subir (con el botón o arrastrándolos a la carpeta abierta), descargar y borrar. Borrar pide el servidor detenido.
@@ -213,7 +213,7 @@ En el icono de usuario de tu perfil, **Registro** muestra quién hizo qué: entr
 
 - También quedan los intentos sin permiso y las contraseñas incorrectas. Si el usuario no existe sale como desconocido, porque a veces lo que se escribió ahí es una contraseña.
 - Las contraseñas y claves nunca se guardan: solo que se cambiaron. Los comandos sí quedan enteros.
-- De lo que tarda, como un backup, se anota que se pidió. Cómo terminó sale en la actividad o en su sección.
+- De lo que tarda, como un backup, se anota que se pidió. Cómo terminó sale en su sección.
 - Se guardan los últimos 180 días.
 - No incluye lo que se hace desde el [menú de consola](console-menu.md), ni las tareas cuando corren solas. `msm passwd` y `msm 2fa-off` sí quedan.
 

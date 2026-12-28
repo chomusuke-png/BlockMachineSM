@@ -78,7 +78,7 @@ export function AuditPage() {
           </div>
           {ready?.more && (
             <button type="button" className="btn btn-small" style={{ alignSelf: 'center' }} disabled={loading} onClick={() => void loadMore(ready)}>
-              {t(loading ? 'common.loading' : 'audit.more')}
+              {t(loading ? 'common.loading' : 'common.more')}
             </button>
           )}
         </div>

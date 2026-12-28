@@ -24,11 +24,11 @@ import (
 type Servers interface {
 	Start(name string, opts supervisor.StartOptions) error
 	Stop(name string) error
+	StopBy(name, by string) error
 	Restart(name string, opts supervisor.StartOptions) error
 	Send(name, command string) error
 	Status(name string) supervisor.Status
 	Logs(name string, after uint64) []supervisor.Line
-	Events(name string) []supervisor.Event
 	Statuses() []supervisor.Status
 	Subscribe() (<-chan supervisor.Notice, func())
 	Note(name, code string, params i18n.Params)
@@ -39,6 +39,7 @@ type Server struct {
 	version    string
 	servers    Servers
 	auth       *auth
+	events     *eventLog
 	jobs       *jobs
 	hub        *hub
 	ops        operations
@@ -79,6 +80,7 @@ func NewServer(store *config.Store, version string, servers Servers, databasePat
 	}
 
 	s := &Server{store: store, version: version, servers: servers, auth: a, ops: defaultOperations(), hangar: hangar.New(), modrinth: modrinth.New(), domains: domain.New(), integrations: newIntegrations(), spiget: spiget.New(), mux: http.NewServeMux(), rules: map[string]access{}, texturesDir: approot.Path("textures"), saveTimeout: defaultSaveTimeout}
+	s.events = newEventLog(a.db)
 	s.modSites = map[string]modsites.Site{siteModrinth: modsites.NewModrinth(), siteCurseForge: modsites.NewCurseForge(s.curseForgeKey)}
 	s.hub = newHub(servers, s.watchLine)
 	s.jobs = newJobs(s.hub.publishJob)

@@ -204,6 +204,7 @@ export interface Line {
 }
 
 export interface ServerEvent {
+  id: number
   time: string
   instance: string
   code: string
@@ -696,7 +697,7 @@ export const api = {
   size: (name: string) => request<{ bytes: number }>('GET', `/api/instances/${encode(name)}/size`),
   world: (name: string) => request<WorldInfo>('GET', `/api/instances/${encode(name)}/world`),
   crash: (name: string) => request<{ source: string; text: string }>('GET', `/api/instances/${encode(name)}/crash`),
-  events: (name: string) => request<ServerEvent[]>('GET', `/api/instances/${encode(name)}/events`),
+  events: (name: string, before = 0) => request<{ events: ServerEvent[]; more: boolean }>('GET', `/api/instances/${encode(name)}/events?before=${before}`),
 
   settings: () => request<Settings>('GET', '/api/settings'),
   updateGlobalSettings: (patch: SettingsPatch) => request<Settings>('PATCH', '/api/settings', patch),

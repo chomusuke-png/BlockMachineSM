@@ -40,13 +40,19 @@ const (
 )
 
 type Event struct {
+	ID       int64       `json:"id"`
 	Time     time.Time   `json:"time"`
 	Instance string      `json:"instance"`
 	Code     string      `json:"code"`
 	Params   i18n.Params `json:"params,omitempty"`
+	// quien lo pidio desde el panel, si fue alguien
+	By string `json:"by,omitempty"`
 }
 
 func (e Event) Message(language string) string {
+	if e.By != "" {
+		return e.By + " " + i18n.T(language, e.Code+"_by", e.Params)
+	}
 	return i18n.T(language, e.Code, e.Params)
 }
 
@@ -113,11 +119,11 @@ type StartOptions struct {
 	// arrancar aunque el java no cumpla lo que pide la version, como deja hacer
 	// el CLI para quien sabe que igual le sirve
 	IgnoreJavaMismatch bool
+	By                 string
 }
 
 const (
 	logCapacity    = 2000
-	eventCapacity  = 200
 	maxLineBytes   = 1 << 20
 	subscriberSize = 256
 )
@@ -144,7 +150,9 @@ type Supervisor struct {
 	detectMajor func(javaPath string) (int, error)
 	tunnels     tunnelOps
 	// los que usan los complementos ademas del de Minecraft
-	ExtraPorts   func(dir string) []Port
+	ExtraPorts func(dir string) []Port
+	// guarda un evento y le da su ID. se llama antes de avisarlo
+	Save         func(Event) int64
 	restartDelay time.Duration
 	stopTimeout  time.Duration
 	// si se cae maxCrashes veces dentro de crashWindow se deja de reiniciar,
@@ -175,9 +183,8 @@ type server struct {
 	wake          chan struct{}
 	done          chan struct{}
 
-	logs   []Line
-	seq    uint64
-	events []Event
+	logs []Line
+	seq  uint64
 }
 
 func (srv *server) active() bool {
@@ -227,6 +234,7 @@ type plan struct {
 	args     []string
 	ramGB    int
 	tunnel   string
+	by       string
 }
 
 func (s *Supervisor) Start(name string, opts StartOptions) error {
@@ -242,6 +250,7 @@ func (s *Supervisor) Start(name string, opts StartOptions) error {
 	if err != nil {
 		return err
 	}
+	p.by = opts.By
 
 	s.mu.Lock()
 	if s.closing {
@@ -358,7 +367,9 @@ func (s *Supervisor) run(srv *server, p plan, instanceLock *lock.Lock) {
 			return
 		}
 
-		s.emit(srv.name, CodeStarting, i18n.Params{"ram": p.ramGB, "java": p.javaPath})
+		s.emitBy(srv.name, CodeStarting, i18n.Params{"ram": p.ramGB, "java": p.javaPath}, p.by)
+		// si se cae, los reinicios ya no los pide nadie
+		p.by = ""
 		result := s.runOnce(srv, p)
 
 		switch {
@@ -646,7 +657,9 @@ func (s *Supervisor) finish(srv *server, state State, code string, params i18n.P
 	s.emit(srv.name, code, params)
 }
 
-func (s *Supervisor) Stop(name string) error {
+func (s *Supervisor) Stop(name string) error { return s.StopBy(name, "") }
+
+func (s *Supervisor) StopBy(name, by string) error {
 	s.mu.Lock()
 	srv := s.servers[name]
 	if srv == nil || !srv.active() {
@@ -672,7 +685,7 @@ func (s *Supervisor) Stop(name string) error {
 		return nil
 	}
 
-	s.emit(name, CodeStopping, nil)
+	s.emitBy(name, CodeStopping, nil, by)
 	sendStop(stdin)
 
 	go func() {
@@ -710,7 +723,7 @@ func (s *Supervisor) Wait(name string) <-chan struct{} {
 }
 
 func (s *Supervisor) Restart(name string, opts StartOptions) error {
-	if err := s.Stop(name); err != nil {
+	if err := s.StopBy(name, opts.By); err != nil {
 		var translatable *i18n.Error
 		if !errors.As(err, &translatable) || translatable.Code != CodeNotRunning {
 			return err
@@ -746,6 +759,10 @@ func (s *Supervisor) StopAll(timeout time.Duration) {
 	}
 }
 
+func IsStop(command string) bool {
+	return strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(command), "/"), "stop")
+}
+
 func (s *Supervisor) Send(name, command string) error {
 	command = strings.TrimSpace(command)
 	if command == "" || strings.ContainsAny(command, "\r\n") {
@@ -753,7 +770,7 @@ func (s *Supervisor) Send(name, command string) error {
 	}
 	// un "stop" escrito en la consola va por Stop, que ademas cierra la entrada
 	// y vigila que termine
-	if strings.EqualFold(strings.TrimPrefix(command, "/"), "stop") {
+	if IsStop(command) {
 		return s.Stop(name)
 	}
 
@@ -843,16 +860,6 @@ func (s *Supervisor) Logs(name string, after uint64) []Line {
 	return lines
 }
 
-func (s *Supervisor) Events(name string) []Event {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	srv := s.servers[name]
-	if srv == nil {
-		return nil
-	}
-	return append([]Event(nil), srv.events...)
-}
-
 // si quien escucha no da abasto se le saltan avisos en vez de trabar a los
 // servidores
 func (s *Supervisor) Subscribe() (notices <-chan Notice, cancel func()) {
@@ -875,24 +882,20 @@ func (s *Supervisor) Subscribe() (notices <-chan Notice, cancel func()) {
 	}
 }
 
-// emit no se puede llamar con s.mu tomado
 // Note deja en la actividad del servidor algo que hizo el panel por su cuenta
 func (s *Supervisor) Note(name, code string, params i18n.Params) {
 	s.emit(name, code, params)
 }
 
 func (s *Supervisor) emit(name, code string, params i18n.Params) {
-	event := Event{Time: time.Now(), Instance: name, Code: code, Params: params}
+	s.emitBy(name, code, params, "")
+}
 
-	s.mu.Lock()
-	if srv := s.servers[name]; srv != nil {
-		srv.events = append(srv.events, event)
-		if len(srv.events) > eventCapacity {
-			srv.events = append(srv.events[:0:0], srv.events[len(srv.events)-eventCapacity:]...)
-		}
+func (s *Supervisor) emitBy(name, code string, params i18n.Params, by string) {
+	event := Event{Time: time.Now(), Instance: name, Code: code, Params: params, By: by}
+	if s.Save != nil {
+		event.ID = s.Save(event)
 	}
-	s.mu.Unlock()
-
 	s.publish(Notice{Instance: name, Event: &event})
 }
 

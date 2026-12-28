@@ -231,6 +231,7 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, err)
 			return
 		}
+		s.events.forget(body.Name)
 	}
 	if _, err := instance.Create(body.Name, instance.InstanceMeta{RAMGB: body.RAMGB, TunnelProvider: body.Tunnel, Domain: body.Domain, OpenPort: body.OpenPort}); err != nil {
 		writeError(w, r, err)
@@ -312,6 +313,7 @@ func (s *Server) handleDeleteInstance(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sizes.forget(name)
 	s.dns.forget(summary)
+	s.events.forget(name)
 	if err := s.auth.forgetInstance(name); err != nil {
 		writeError(w, r, err)
 		return
@@ -623,7 +625,7 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, i18n.NewError(codeInstanceBusy, i18n.Params{"name": name}))
 		return
 	}
-	if err := s.servers.Start(name, supervisor.StartOptions{IgnoreJavaMismatch: body.IgnoreJavaMismatch}); err != nil {
+	if err := s.servers.Start(name, supervisor.StartOptions{IgnoreJavaMismatch: body.IgnoreJavaMismatch, By: who(r).username}); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -632,7 +634,7 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	if err := s.servers.Stop(name); err != nil {
+	if err := s.servers.StopBy(name, who(r).username); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -657,8 +659,9 @@ func (s *Server) handleRestart(w http.ResponseWriter, r *http.Request) {
 	}
 	// Restart espera a que termine el apagado, que puede tardar: se responde
 	// al toque y el resultado llega por el stream
+	by := who(r).username
 	go func() {
-		_ = s.servers.Restart(name, supervisor.StartOptions{IgnoreJavaMismatch: body.IgnoreJavaMismatch})
+		_ = s.servers.Restart(name, supervisor.StartOptions{IgnoreJavaMismatch: body.IgnoreJavaMismatch, By: by})
 	}()
 	writeJSON(w, http.StatusAccepted, visibleStatus(s.servers.Status(name), who(r), languageOf(r)))
 }
@@ -672,7 +675,12 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audited(r).about("", body.Command)
-	if err := s.servers.Send(r.PathValue("name"), body.Command); err != nil {
+	name := r.PathValue("name")
+	send := func() error { return s.servers.Send(name, body.Command) }
+	if supervisor.IsStop(body.Command) {
+		send = func() error { return s.servers.StopBy(name, who(r).username) }
+	}
+	if err := send(); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -713,21 +721,6 @@ func (s *Server) handleCrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"source": source, "text": text})
-}
-
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	if _, err := instance.Get(name); err != nil {
-		writeError(w, r, err)
-		return
-	}
-	language := languageOf(r)
-	events := s.servers.Events(name)
-	views := make([]eventView, 0, len(events))
-	for _, event := range events {
-		views = append(views, newEventView(event, language))
-	}
-	writeJSON(w, http.StatusOK, views)
 }
 
 func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {

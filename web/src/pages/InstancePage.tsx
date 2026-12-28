@@ -1,7 +1,7 @@
 import { type FormEvent, use, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, api, type Instance, type Line, type ServerEvent, type WorldInfo } from '../api'
+import { ApiError, api, type Instance, type Line, type WorldInfo } from '../api'
 import { ErrorAlert, Modal, StatusBadge } from '../components/ui'
 import { displayState, duration, formatBytes, hasAddress, isActive, setupDone, tunnelAddress, uptime, useNow } from '../components/helpers'
 import { PlayitClaim, usePlayitStatus } from '../components/playit'
@@ -41,7 +41,6 @@ export function InstancePage() {
   const [instance, setInstance] = useState<Instance | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [lines, setLines] = useState<Line[]>([])
-  const [events, setEvents] = useState<ServerEvent[]>([])
   const [javaProblem, setJavaProblem] = useState<string | null>(null)
   const extraTabs = use(ExtraSectionsContext)
   const [managing, setManaging] = useState<string | null>(null)
@@ -57,10 +56,8 @@ export function InstancePage() {
   }, [name])
 
   const loadConsole = useCallback(async () => {
-    // por separado: puede tener permiso para los eventos y no para la consola
-    const [logs, history] = await Promise.all([api.logs(name).catch((): Line[] => []), api.events(name).catch((): ServerEvent[] => [])])
-    setLines(logs)
-    setEvents(history)
+    // puede no tener permiso para verla
+    setLines(await api.logs(name).catch((): Line[] => []))
   }, [name])
 
   useEffect(() => {
@@ -76,7 +73,6 @@ export function InstancePage() {
         return [...current, line].slice(-2000)
       }),
     onEvent: (event, status) => {
-      setEvents((current) => [...current, event].slice(-200))
       setInstance((current) => (current ? { ...current, status } : current))
       if (event.code === 'server.java_mismatch') setJavaProblem(event.code)
     },
@@ -128,7 +124,7 @@ export function InstancePage() {
       {managing && <IntegrationWindow id={managing} instance={instance} onClose={closeManaging} />}
       {tab === 'console' && !waiting && <ConsoleTab instance={instance} lines={lines} />}
       {tab === 'players' && <PlayersTab instance={instance} />}
-      {tab === 'activity' && <ActivityTab events={events} />}
+      {tab === 'activity' && <ActivityTab key={name} name={name} />}
       {tab === 'addons' && <AddonsTab instance={instance} />}
       {tab === 'worlds' && <WorldsTab instance={instance} />}
       {tab === 'files' && <FilesTab instance={instance} />}

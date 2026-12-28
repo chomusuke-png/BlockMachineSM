@@ -643,15 +643,25 @@ func TestOpensThePortAndClosesIt(t *testing.T) {
 	}
 }
 
-func TestEventsAreKeptPerServer(t *testing.T) {
+func TestEventsAreSavedBeforeBeingTold(t *testing.T) {
 	h := newHarness(t)
+	var mu sync.Mutex
+	var events []Event
+	h.sup.Save = func(event Event) int64 {
+		mu.Lock()
+		defer mu.Unlock()
+		events = append(events, event)
+		return int64(len(events))
+	}
 	h.ready("mi_server", 25565, "selfstop")
 	if err := h.sup.Start("mi_server", StartOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	waitClosed(t, h.sup.Wait("mi_server"))
+	if told := h.waitFor("mi_server", CodeStopped); told.ID != int64(len(events)) {
+		t.Errorf("got %d de %d", told.ID, len(events))
+	}
 
-	events := h.sup.Events("mi_server")
 	if len(events) == 0 || events[len(events)-1].Code != CodeStopped {
 		t.Errorf("got %v", events)
 	}
@@ -841,5 +851,28 @@ func TestNothingStartsWhileClosing(t *testing.T) {
 		if state := h.sup.Status(name).State; state != StateStopped {
 			t.Errorf("%s quedo %s", name, state)
 		}
+	}
+}
+
+func TestEventsSayWhoAsked(t *testing.T) {
+	h := newHarness(t)
+	h.ready("uno", 25565, "")
+	if err := h.sup.Start("uno", StartOptions{By: "ana"}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("uno", CodeRunning)
+	if err := h.sup.StopBy("uno", "beto"); err != nil {
+		t.Fatal(err)
+	}
+	waitClosed(t, h.sup.Wait("uno"))
+
+	if message := h.waitFor("uno", CodeStarting).Message("es"); !strings.HasPrefix(message, "ana inició el servidor") {
+		t.Errorf("got %q", message)
+	}
+	if message := h.waitFor("uno", CodeStopping).Message("en"); !strings.HasPrefix(message, "beto stopped the server") {
+		t.Errorf("got %q", message)
+	}
+	if stopped := h.waitFor("uno", CodeStopped); stopped.By != "" {
+		t.Errorf("got %+v", stopped)
 	}
 }

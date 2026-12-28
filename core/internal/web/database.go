@@ -82,6 +82,16 @@ CREATE TABLE audit (
 CREATE INDEX audit_username ON audit (username, id);
 CREATE INDEX audit_instance ON audit (instance, id);
 CREATE INDEX audit_failed ON audit (id) WHERE error <> '';
+`, `
+CREATE TABLE events (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	time     INTEGER NOT NULL,
+	instance TEXT NOT NULL COLLATE NOCASE,
+	code     TEXT NOT NULL,
+	params   TEXT NOT NULL,
+	username TEXT NOT NULL
+);
+CREATE INDEX events_instance ON events (instance, id);
 `}
 
 func openDatabase(path string) (*sql.DB, error) {

@@ -64,15 +64,7 @@ func (e *auditEntry) changed(name string, really bool) {
 
 func (e *auditEntry) fail(err error) {
 	_, body := toAPIError(err, i18n.Default)
-	params := i18n.Params{}
-	for name, value := range body.Params {
-		// guardado como JSON, un error quedaria vacio
-		if cause, ok := value.(error); ok {
-			value = cause.Error()
-		}
-		params[name] = value
-	}
-	e.Failure = i18n.NewError(body.Code, params)
+	e.Failure = i18n.NewError(body.Code, body.Params)
 }
 
 func clipped(text string) string {
@@ -96,7 +88,7 @@ func (l *auditLog) add(entry auditEntry) {
 	}
 	failure := ""
 	if entry.Failure != nil {
-		data, err := json.Marshal(map[string]any{"code": entry.Failure.Code, "params": entry.Failure.Params})
+		data, err := json.Marshal(map[string]any{"code": entry.Failure.Code, "params": storable(entry.Failure.Params)})
 		if err != nil {
 			data, _ = json.Marshal(map[string]any{"code": entry.Failure.Code})
 		}
@@ -173,13 +165,13 @@ func (l *auditLog) find(filter auditFilter, limit int) ([]auditEntry, error) {
 		}
 		if failure != "" {
 			var stored struct {
-				Code   string      `json:"code"`
-				Params i18n.Params `json:"params"`
+				Code   string          `json:"code"`
+				Params json.RawMessage `json:"params"`
 			}
 			if err := json.Unmarshal([]byte(failure), &stored); err != nil {
 				return err
 			}
-			each.Failure = i18n.NewError(stored.Code, stored.Params)
+			each.Failure = i18n.NewError(stored.Code, readParams(stored.Params))
 		}
 		found = append(found, each)
 		return nil

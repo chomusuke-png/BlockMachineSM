@@ -59,6 +59,7 @@ func Run(cfg *config.Config, version string, args []string) error {
 
 	panel.auth.proxies = proxies
 	sup.ExtraPorts = panel.ExtraPorts
+	sup.Save = panel.events.add
 
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
