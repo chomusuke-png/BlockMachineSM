@@ -129,3 +129,18 @@ func TestPromptDomain(t *testing.T) {
 		t.Errorf("Enter deja el actual: got %q", got)
 	}
 }
+
+func TestGetNeedsTheExactName(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if _, err := Create("uno", InstanceMeta{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Get("uno"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"UNO", "Uno", "uno."} {
+		if _, err := Get(name); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q: got %v, want ErrNotFound", name, err)
+		}
+	}
+}

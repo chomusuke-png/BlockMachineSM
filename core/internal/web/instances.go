@@ -224,7 +224,7 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// pudo haber otra con este nombre, borrada desde el menu de consola
-	if _, err := instance.Get(body.Name); err != nil {
+	if !fileExists(instance.Dir(body.Name)) {
 		if err := s.auth.forgetInstance(body.Name); err != nil {
 			writeError(w, r, err)
 			return

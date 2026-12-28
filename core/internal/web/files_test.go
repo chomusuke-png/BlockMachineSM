@@ -66,3 +66,24 @@ func TestFilesEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestAnotherSpellingIsNotTheSameServer(t *testing.T) {
+	panel, fake, c := setup(t)
+	c.loginAsAdmin(panel)
+	c.do("POST", "/api/instances", map[string]any{"name": "uno", "tunnel": "none"})
+	fake.states["uno"] = supervisor.StateRunning
+	path := filepath.Join(instance.Dir("uno"), "eula.txt")
+	if err := os.WriteFile(path, []byte("eula=true"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if status, body := c.do("DELETE", "/api/instances/UNO/files?path=eula.txt", nil); status != http.StatusNotFound {
+		t.Errorf("got %d %v", status, body)
+	}
+	if status, body := c.do("DELETE", "/api/instances/UNO", map[string]any{"confirm": "UNO"}); status != http.StatusNotFound {
+		t.Errorf("got %d %v", status, body)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("con el servidor corriendo no se deberia borrar nada: %v", err)
+	}
+}

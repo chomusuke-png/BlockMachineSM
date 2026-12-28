@@ -4,6 +4,7 @@ import (
 	"minecraft-manager/internal/i18n"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"minecraft-manager/internal/properties"
@@ -98,10 +99,17 @@ func Get(name string) (Summary, error) {
 		return Summary{}, err
 	}
 	path := Dir(name)
-	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+	if info, err := os.Stat(path); err != nil || !info.IsDir() || !exactName(name) {
 		return Summary{}, i18n.Wrap(ErrNotFound, "instance.not_found", i18n.Params{"name": name})
 	}
 	return summaryOf(name), nil
+}
+
+// en Windows "UNO" y "uno." abren la carpeta "uno", y el resto del programa los
+// tomaria por otra instancia: una detenida, aunque "uno" este corriendo
+func exactName(name string) bool {
+	entries, err := os.ReadDir(InstancesRootDir)
+	return err == nil && slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == name })
 }
 
 func List() ([]Summary, error) {
