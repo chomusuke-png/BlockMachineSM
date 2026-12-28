@@ -13,6 +13,7 @@
     "file.upload_too_large": "The upload is over the {maxGB} GB limit.",
     "instance.not_found": "Instance '{name}' does not exist.",
     "server.already_running": "'{name}' is already running.",
+    "server.closing": "The panel is shutting down, so no server can be started.",
     "server.not_running": "'{name}' is not running.",
     "server.not_installed": "'{name}' has no server installed: {reason}",
     "server.port_in_use": "Port {port} is already used by '{other}'.",

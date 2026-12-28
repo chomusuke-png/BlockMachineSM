@@ -13,6 +13,7 @@
     "file.upload_too_large": "La subida supera el máximo de {maxGB} GB.",
     "instance.not_found": "La instancia '{name}' no existe.",
     "server.already_running": "'{name}' ya está corriendo.",
+    "server.closing": "El panel se está cerrando: ya no se puede iniciar ningún servidor.",
     "server.not_running": "'{name}' no está corriendo.",
     "server.not_installed": "'{name}' no tiene un servidor instalado: {reason}",
     "server.port_in_use": "El puerto {port} ya lo usa '{other}'.",

@@ -181,6 +181,7 @@ var statusFor = map[string]int{
 	"addon.upload_failed":            http.StatusInternalServerError,
 	"instance.exists":                http.StatusConflict,
 	"server.already_running":         http.StatusConflict,
+	supervisor.CodeClosing:           http.StatusServiceUnavailable,
 	"server.not_running":             http.StatusConflict,
 	"server.port_in_use":             http.StatusConflict,
 	"properties.already_configured":  http.StatusConflict,

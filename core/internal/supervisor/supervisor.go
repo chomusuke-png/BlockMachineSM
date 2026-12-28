@@ -128,6 +128,7 @@ type Supervisor struct {
 
 	mu      sync.Mutex
 	servers map[string]*server
+	closing bool
 
 	subMu   sync.Mutex
 	subs    map[int]chan Notice
@@ -242,6 +243,10 @@ func (s *Supervisor) Start(name string, opts StartOptions) error {
 	}
 
 	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		return i18n.NewError(CodeClosing, nil)
+	}
 	srv := s.servers[name]
 	if srv != nil && srv.active() {
 		s.mu.Unlock()
@@ -714,8 +719,11 @@ func (s *Supervisor) Restart(name string, opts StartOptions) error {
 	return s.Start(name, opts)
 }
 
+// StopAll es para cerrar el programa: desde aca no se inicia ninguno mas, porque
+// quedaria corriendo sin nadie que lo maneje
 func (s *Supervisor) StopAll(timeout time.Duration) {
 	s.mu.Lock()
+	s.closing = true
 	var names []string
 	for name, srv := range s.servers {
 		if srv.active() {

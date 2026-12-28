@@ -823,3 +823,23 @@ func TestRestartKeepsWorkingWithTheLock(t *testing.T) {
 	}
 	waitUntil(t, "que vuelva a arrancar", func() bool { return h.count("mi_server", CodeRunning) >= 2 })
 }
+
+func TestNothingStartsWhileClosing(t *testing.T) {
+	h := newHarness(t)
+	h.ready("uno", 25565, "")
+	h.ready("dos", 25566, "")
+	if err := h.sup.Start("uno", StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("uno", CodeRunning)
+
+	h.sup.StopAll(5 * time.Second)
+	for _, name := range []string{"uno", "dos"} {
+		if code := codeOf(h.sup.Start(name, StartOptions{})); code != CodeClosing {
+			t.Errorf("%s: got %q", name, code)
+		}
+		if state := h.sup.Status(name).State; state != StateStopped {
+			t.Errorf("%s quedo %s", name, state)
+		}
+	}
+}

@@ -4,6 +4,7 @@ const (
 	CodeInstanceNotFound  = "instance.not_found"
 	CodeAlreadyRunning    = "server.already_running"
 	CodeNotRunning        = "server.not_running"
+	CodeClosing           = "server.closing"
 	CodeNotInstalled      = "server.not_installed"
 	CodePortInUse         = "server.port_in_use"
 	CodeEULANotAccepted   = "server.eula_not_accepted"
@@ -39,7 +40,7 @@ const (
 )
 
 var allCodes = []string{
-	CodeInstanceNotFound, CodeAlreadyRunning, CodeNotRunning, CodeNotInstalled,
+	CodeInstanceNotFound, CodeAlreadyRunning, CodeNotRunning, CodeClosing, CodeNotInstalled,
 	CodePortInUse, CodeEULANotAccepted, CodePropertiesMissing, CodeCommandInvalid,
 	CodeJavaMissing, CodeJavaIncompatible, CodeStarting, CodeRunning, CodeStopping,
 	CodeStopped, CodeKilled, CodeCrashed, CodeClosedLoading, CodeRestarting, CodeRestartGaveUp,
