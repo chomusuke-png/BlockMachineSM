@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"minecraft-manager/internal/approot"
 	"minecraft-manager/internal/config"
+	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"os"
 	"path/filepath"
@@ -134,7 +135,7 @@ func saveRegistry(reg registry) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(registryPath, data, 0644)
+	return files.Write(registryPath, data)
 }
 
 func lock() (unlock func(), err error) {

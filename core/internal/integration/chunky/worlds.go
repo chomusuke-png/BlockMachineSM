@@ -71,7 +71,7 @@ func (*Chunky) WorldRenamed(instanceDir, before, now string) error {
 		if err := os.MkdirAll(filepath.Dir(to), 0755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(to, worldLine.ReplaceAllLiteral(data, []byte("world="+renamed)), 0644); err != nil {
+		if err := files.Write(to, worldLine.ReplaceAllLiteral(data, []byte("world="+renamed))); err != nil {
 			return err
 		}
 		return os.Remove(path)

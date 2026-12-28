@@ -2,6 +2,7 @@ package instance
 
 import (
 	"encoding/json"
+	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"os"
 	"path/filepath"
@@ -28,7 +29,7 @@ func SaveMeta(instanceDir string, meta InstanceMeta) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	return files.Write(path, data)
 }
 
 func LoadMeta(instanceDir string) (*InstanceMeta, error) {

@@ -3,6 +3,7 @@ package properties
 import (
 	"bufio"
 	"fmt"
+	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/logx"
 	"minecraft-manager/internal/prompt"
@@ -94,7 +95,7 @@ func WriteInitial(serverDir string, settings Settings) error {
 		fileContent += "level-seed=" + escapePropertyValue(strings.ReplaceAll(seed, `\`, `\\`)) + "\n"
 	}
 
-	if err := os.WriteFile(filepath.Join(serverDir, "server.properties"), []byte(fileContent), 0644); err != nil {
+	if err := files.Write(filepath.Join(serverDir, "server.properties"), []byte(fileContent)); err != nil {
 		return i18n.Wrap(err, "properties.write_failed", i18n.Params{"error": err})
 	}
 	return nil

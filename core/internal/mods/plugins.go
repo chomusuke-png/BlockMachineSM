@@ -3,6 +3,7 @@ package mods
 import (
 	"encoding/json"
 	"io"
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -124,7 +125,7 @@ func RememberOrigins(serverDir string, added map[string]Origin) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(serverDir, originsFile), data, 0644)
+	return files.Write(filepath.Join(serverDir, originsFile), data)
 }
 
 // SpigotMC solo da la ultima version y sin checksum, asi que no cuenta

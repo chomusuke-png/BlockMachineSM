@@ -1,6 +1,7 @@
 package properties
 
 import (
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -125,7 +126,7 @@ func Set(serverDir string, changes map[string]string) error {
 	}
 	lines = append(lines, sortedPending(pending)...)
 
-	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+tail), 0644); err != nil {
+	if err := files.Write(path, []byte(strings.Join(lines, "\n")+tail)); err != nil {
 		return i18n.Wrap(err, "properties.write_failed", i18n.Params{"error": err})
 	}
 	return nil

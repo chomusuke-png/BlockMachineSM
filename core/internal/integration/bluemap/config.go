@@ -1,6 +1,7 @@
 package bluemap
 
 import (
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -66,11 +67,7 @@ func editConfig(dir, file string, changes [][2]string) error {
 	for _, change := range changes {
 		content = setValue(content, change[0], change[1])
 	}
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, []byte(content), 0644); err != nil {
-		return err
-	}
-	return os.Rename(temp, path)
+	return files.Write(path, []byte(content))
 }
 
 func accepted(dir string) bool {

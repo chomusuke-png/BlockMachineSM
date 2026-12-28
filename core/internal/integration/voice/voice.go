@@ -3,6 +3,7 @@
 package voice
 
 import (
+	"minecraft-manager/internal/files"
 	"net"
 	"net/netip"
 	"os"
@@ -167,15 +168,7 @@ func (p *Plugin) Save(instanceDir string, change func(content string) (string, e
 	if err != nil {
 		return err
 	}
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, []byte(changed), 0644); err != nil {
-		return err
-	}
-	if err := os.Rename(temp, path); err != nil {
-		_ = os.Remove(temp)
-		return err
-	}
-	return nil
+	return files.Write(path, []byte(changed))
 }
 
 func (p *Plugin) MarkSaved(instanceDir string) {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -173,7 +174,7 @@ func RememberModOrigins(serverDir string, added map[string]ModOrigin) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(serverDir, modOriginsFile), data, 0644)
+	return files.Write(filepath.Join(serverDir, modOriginsFile), data)
 }
 
 func ForgetModOrigin(serverDir, jar string) error {
@@ -183,5 +184,5 @@ func ForgetModOrigin(serverDir, jar string) error {
 	}
 	delete(origins, strings.ToLower(jar))
 	data, err := json.MarshalIndent(origins, "", "    ")
-	return errors.Join(err, os.WriteFile(filepath.Join(serverDir, modOriginsFile), data, 0644))
+	return errors.Join(err, files.Write(filepath.Join(serverDir, modOriginsFile), data))
 }

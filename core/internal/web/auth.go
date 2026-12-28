@@ -141,22 +141,12 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// writePrivate reemplaza el archivo de una vez, para que un corte de luz no
-// deje las cuentas a medio escribir
 func writePrivate(path string, value any) error {
 	data, err := json.MarshalIndent(value, "", "    ")
 	if err != nil {
 		return err
 	}
-	temporary := path + ".tmp"
-	if err := private.WriteFile(temporary, data); err != nil {
-		return err
-	}
-	if err := os.Rename(temporary, path); err != nil {
-		_ = os.Remove(temporary)
-		return err
-	}
-	return nil
+	return private.WriteFile(path, data)
 }
 
 func (a *auth) needsSetup() bool {

@@ -2,6 +2,7 @@ package eula
 
 import (
 	"bufio"
+	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/logx"
 	"minecraft-manager/internal/prompt"
@@ -18,7 +19,7 @@ func Accepted(serverDir string) bool {
 // quien llama es el que tiene que haberle mostrado el EULA al usuario y recibido
 // su respuesta
 func Accept(serverDir string) error {
-	return os.WriteFile(filepath.Join(serverDir, "eula.txt"), []byte("eula=true\n"), 0644)
+	return files.Write(filepath.Join(serverDir, "eula.txt"), []byte("eula=true\n"))
 }
 
 func EnsureEulaAccepted(reader *bufio.Reader, serverDir string) error {

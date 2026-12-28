@@ -3,6 +3,7 @@ package mods
 import (
 	"archive/zip"
 	"encoding/json"
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -317,7 +318,7 @@ func RememberWorking(serverDir string, keys []string) {
 		return
 	}
 	if data, err := json.Marshal(all); err == nil {
-		_ = os.WriteFile(filepath.Join(serverDir, workingFile), data, 0644)
+		_ = files.Write(filepath.Join(serverDir, workingFile), data)
 	}
 }
 

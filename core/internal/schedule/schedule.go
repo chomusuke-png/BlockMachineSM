@@ -3,6 +3,7 @@ package schedule
 import (
 	"encoding/json"
 	"errors"
+	"minecraft-manager/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -224,10 +225,5 @@ func Update(dir string, change func(*Plan) error) (Plan, error) {
 	if err != nil {
 		return plan, err
 	}
-	// primero aparte: un corte a la mitad no tiene que perder las tareas
-	path := filepath.Join(dir, FileName)
-	if err := os.WriteFile(path+".tmp", data, 0644); err != nil {
-		return plan, err
-	}
-	return plan, os.Rename(path+".tmp", path)
+	return plan, files.Write(filepath.Join(dir, FileName), data)
 }
