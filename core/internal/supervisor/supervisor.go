@@ -210,6 +210,7 @@ func New(store *config.Store) *Supervisor {
 func javaCommand(dir, javaPath string, args []string) *exec.Cmd {
 	cmd := exec.Command(java.Absolute(javaPath), args...)
 	cmd.Dir = dir
+	launch.OwnConsole(cmd)
 	return cmd
 }
 

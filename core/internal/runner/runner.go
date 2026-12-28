@@ -260,6 +260,7 @@ func javaRequirement(meta *instance.InstanceMeta) java.Requirement {
 func (r *Runner) runServerInstance(dir string, javaPath string, javaArgs []string, output io.Writer, signalChannel chan os.Signal, stdinLines <-chan string) bool {
 	cmd := exec.Command(java.Absolute(javaPath), javaArgs...)
 	cmd.Dir = dir
+	launch.OwnConsole(cmd)
 
 	// Las dos salidas van al mismo writer para que el sniffer vea todo: el
 	// UnsupportedClassVersionError sale por stderr.
