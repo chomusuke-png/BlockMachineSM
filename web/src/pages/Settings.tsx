@@ -6,6 +6,7 @@ import { AppearanceSettings } from '../components/Appearance'
 import { ConnectionSettings } from '../components/Connections'
 import { IntegrationSettings } from '../components/IntegrationSettings'
 import { NoticeSettings } from '../components/NoticeSettings'
+import { RamHint } from '../components/RamHint'
 import { ErrorAlert } from '../components/ui'
 import { useSession } from '../session'
 import { visibleSections } from '../settingsSections'
@@ -135,6 +136,7 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
             />
             <span id="global-ram-hint" className="muted small">
               {t('global.ramGBHint')}
+              <RamHint ram={ram} />
             </span>
           </div>
         </div>

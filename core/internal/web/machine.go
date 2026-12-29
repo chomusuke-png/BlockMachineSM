@@ -55,7 +55,7 @@ func (s *Server) handleMachine(w http.ResponseWriter, r *http.Request) {
 	if total > 0 {
 		memory = float64(used) / float64(total) * 100
 	}
-	writeJSON(w, http.StatusOK, map[string]float64{"cpuPercent": s.machine.read(), "memoryPercent": memory})
+	writeJSON(w, http.StatusOK, map[string]float64{"cpuPercent": s.machine.read(), "memoryPercent": memory, "memoryTotal": float64(total)})
 }
 
 const (

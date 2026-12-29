@@ -51,7 +51,6 @@ export function Dashboard() {
   const sizes = useDiskSizes(list)
   const measured = list.filter((instance) => instance.name in sizes)
   const disk = measured.reduce((sum, instance) => sum + sizes[instance.name], 0)
-  const assigned = active.reduce((sum, instance) => sum + instance.effectiveRamGB, 0)
 
   return (
     <>
@@ -93,7 +92,6 @@ export function Dashboard() {
           <Stat
             label={t('stats.memory')}
             value={formatBytes(memory, i18n.language)}
-            detail={assigned > 0 ? `/ ${t('common.gb', { value: assigned })}` : undefined}
             machine={machine.memoryPercent}
           />
         </section>
@@ -122,7 +120,7 @@ export function Dashboard() {
   )
 }
 
-function Stat({ label, value, color, detail, machine = 0 }: { label: string; value: string; color?: string; detail?: string; machine?: number }) {
+function Stat({ label, value, color, machine = 0 }: { label: string; value: string; color?: string; machine?: number }) {
   const { t } = useTranslation()
   const burning = machine >= burnsAt
   return (
@@ -131,7 +129,7 @@ function Stat({ label, value, color, detail, machine = 0 }: { label: string; val
       <span className="muted">{label}</span>
       {machine > 0 && <span className={burning ? 'small' : 'muted small'} style={burning ? { color: 'var(--gold)' } : undefined}>{t('stats.machineAt', { percent: Math.round(machine) })}</span>}
       <span className="stat-value" style={color ? { color } : undefined}>
-        {value} {detail && <span className="muted" style={{ fontSize: 16 }}>{detail}</span>}
+        {value}
       </span>
     </div>
   )

@@ -6,6 +6,7 @@ import { DomainGuide, OpenPortCheck } from '../components/DomainPanel'
 import { JobBanner } from '../components/JobBanner'
 import { PlayitTunnel } from '../components/PlayitTunnel'
 import { BannerEditor, type NewIcon } from '../components/ServerBanner'
+import { RamHint } from '../components/RamHint'
 import { ServerFields } from '../components/ServerFields'
 import { useServerChoice } from '../components/useServerChoice'
 import { WorldFields } from '../components/WorldFields'
@@ -314,6 +315,7 @@ export function SetupWizard() {
                   <input id="new-ram" type="number" min={0} className="field" value={ram} onChange={(e) => setRam(Number(e.target.value))} aria-describedby="new-ram-hint" />
                   <span id="new-ram-hint" className="muted small">
                     {t('create.ramHint')}
+                    <RamHint ram={ram} />
                   </span>
                 </div>
                 <div className="form-row">

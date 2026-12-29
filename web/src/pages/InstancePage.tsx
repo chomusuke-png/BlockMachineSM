@@ -17,10 +17,12 @@ import { JobBanner } from '../components/JobBanner'
 import { PixelIcon } from '../components/PixelIcon'
 import { PlayitTunnel } from '../components/PlayitTunnel'
 import { PortField } from '../components/PortField'
+import { RamHint } from '../components/RamHint'
 import { ServerFields } from '../components/ServerFields'
 import { ServerBanner } from '../components/ServerBanner'
 import { ServerIcon } from '../components/ServerIcon'
 import { useDiskSize } from '../components/useDiskSize'
+import { useMachineMemory } from '../components/useMachineMemory'
 import { useServerChoice } from '../components/useServerChoice'
 import { integrations } from '../integrations'
 import { IntegrationWindow } from '../integrations/IntegrationWindow'
@@ -612,6 +614,7 @@ function GeneralSettings({ instance, onSaved }: { instance: Instance; onSaved: (
               />
               <span id="settings-ram-hint" className="muted small">
                 {t('create.ramHint')}
+                <RamHint ram={ram} />
               </span>
             </div>
           )}
@@ -811,21 +814,22 @@ function WorldDetails({ instance }: { instance: Instance }) {
 
 export function MemoryBar({ instance }: { instance: Instance }) {
   const { t, i18n } = useTranslation()
-  const assigned = instance.effectiveRamGB * 1024 * 1024 * 1024
+  const total = useMachineMemory()
   const used = isActive(instance.status.state) ? (instance.status.memory_bytes ?? 0) : 0
-  const percent = assigned > 0 ? Math.min(100, (used / assigned) * 100) : 0
+  const percent = total > 0 ? Math.min(100, (used / total) * 100) : 0
+  const share = t('card.memoryShare', { percent: Math.round(percent) })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="kv">
         <span className="muted">{t('side.memory')}</span>
-        <span>
-          {used > 0
-            ? t('card.memoryOf', { used: formatBytes(used, i18n.language), total: t('common.gb', { value: instance.effectiveRamGB }) })
-            : t('common.gb', { value: instance.effectiveRamGB })}
-        </span>
+        <span>{used > 0 ? formatBytes(used, i18n.language) : '—'}</span>
       </div>
-      <div className="slot bar" role="progressbar" aria-label={t('side.memory')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
+      <div className="slot bar" role="progressbar" aria-label={t('side.memory')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={share}>
         <div style={{ width: `${percent}%` }} />
+      </div>
+      <div className="kv muted small">
+        <span>{t('card.memoryAssigned', { value: instance.effectiveRamGB })}</span>
+        {used > 0 && total > 0 && <span>{share}</span>}
       </div>
     </div>
   )

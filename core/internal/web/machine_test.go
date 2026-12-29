@@ -14,6 +14,9 @@ func TestMachine(t *testing.T) {
 			t.Errorf("%s: %v", key, body[key])
 		}
 	}
+	if total, ok := body["memoryTotal"].(float64); !ok || total < 1<<28 {
+		t.Errorf("memoryTotal: %v", body["memoryTotal"])
+	}
 	if status, body := c.do("GET", "/api/disk", nil); status != http.StatusOK || body["low"] == nil {
 		t.Errorf("got %d %v", status, body)
 	}

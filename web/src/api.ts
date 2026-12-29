@@ -792,7 +792,7 @@ export const api = {
   playerAction: (name: string, player: string, action: PlayerAction, reason = '') =>
     request<void>('POST', `/api/instances/${encode(name)}/players/${encode(player)}/${action}`, reason ? { reason } : undefined),
   job: (id: string) => request<Job>('GET', `/api/jobs/${encode(id)}`),
-  machine: () => request<{ cpuPercent: number; memoryPercent: number }>('GET', '/api/machine'),
+  machine: () => request<{ cpuPercent: number; memoryPercent: number; memoryTotal: number }>('GET', '/api/machine'),
   disk: () => request<{ free: number; low: boolean }>('GET', '/api/disk'),
   textures: () => request<Textures>('GET', '/api/textures'),
   downloadTool: (tool: 'playit' | 'ngrok' | 'textures') => request<Job>('POST', `/api/tools/${tool}/download`),
