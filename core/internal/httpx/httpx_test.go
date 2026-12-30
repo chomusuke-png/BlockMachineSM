@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestDownloadWritesFile(t *testing.T) {
@@ -86,6 +87,37 @@ func TestACutDownloadLeavesNothing(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Errorf("quedaron archivos de mas: %v", entries)
+	}
+}
+
+func TestAStalledDownloadIsCut(t *testing.T) {
+	defer func(before time.Duration) { stallTimeout = before }(stallTimeout)
+	stallTimeout = 200 * time.Millisecond
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/lenta" {
+			// tarda mas que el limite en total, pero nunca deja de avanzar
+			for range 6 {
+				w.Write([]byte("a"))
+				w.(http.Flusher).Flush()
+				time.Sleep(50 * time.Millisecond)
+			}
+			return
+		}
+		w.Header().Set("Content-Length", "100")
+		w.Write([]byte("a medias"))
+		w.(http.Flusher).Flush()
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	dir := t.TempDir()
+	if err := Download(server.URL+"/colgada", filepath.Join(dir, "a")); !errors.Is(err, errStalled) {
+		t.Errorf("got %v", err)
+	}
+	if err := Download(server.URL+"/lenta", filepath.Join(dir, "b")); err != nil {
+		t.Errorf("got %v", err)
 	}
 }
 

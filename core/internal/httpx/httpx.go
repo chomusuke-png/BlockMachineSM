@@ -1,6 +1,8 @@
 package httpx
 
 import (
+	"cmp"
+	"context"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -35,13 +37,25 @@ func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
 func DownloadLimited(url, destinationPath, algo, expectedHex string, max int64) error {
 	logx.Info("Descargando desde: %s", url)
 
-	response, err := http.Get(url)
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	stalled := time.AfterFunc(stallTimeout, func() { cancel(errStalled) })
+	defer stalled.Stop()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return cmp.Or(context.Cause(ctx), err)
+	}
 	defer response.Body.Close()
 
-	if response.StatusCode != http.StatusOK {
+	switch response.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound, http.StatusGone:
+		return ErrNotFound
+	default:
 		return i18n.Errorf("el servidor respondió con estado %s", response.Status)
 	}
 
@@ -60,7 +74,7 @@ func DownloadLimited(url, destinationPath, algo, expectedHex string, max int64) 
 	defer os.Remove(partPath)
 
 	progressReader := &ProgressReader{
-		Reader: limited(response.Body, max),
+		Reader: limited(&watchedReader{response.Body, stalled}, max),
 		Total:  response.ContentLength,
 		Path:   destinationPath,
 	}
@@ -73,7 +87,7 @@ func DownloadLimited(url, destinationPath, algo, expectedHex string, max int64) 
 	_, copyErr := io.Copy(writer, progressReader)
 	closeErr := outputFile.Close()
 	if copyErr != nil {
-		return copyErr
+		return cmp.Or(context.Cause(ctx), copyErr)
 	}
 	if closeErr != nil {
 		return closeErr
@@ -92,6 +106,25 @@ func DownloadLimited(url, destinationPath, algo, expectedHex string, max int64) 
 		logx.Detail("Checksum %s verificado.", algo)
 	}
 	return os.Rename(partPath, destinationPath)
+}
+
+// no hay limite para el total, que depende de cada conexion, sino para estar sin
+// recibir nada: si no, una que se cuelga deja la tarea sin terminar nunca
+var stallTimeout = time.Minute
+
+var errStalled = i18n.Static("la descarga dejó de avanzar")
+
+type watchedReader struct {
+	io.Reader
+	stalled *time.Timer
+}
+
+func (w *watchedReader) Read(p []byte) (int, error) {
+	n, err := w.Reader.Read(p)
+	if n > 0 {
+		w.stalled.Reset(stallTimeout)
+	}
+	return n, err
 }
 
 func limited(body io.Reader, max int64) io.Reader {

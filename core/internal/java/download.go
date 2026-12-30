@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"minecraft-manager/internal/httpx"
 	"minecraft-manager/internal/logx"
@@ -25,7 +26,14 @@ type adoptiumAsset struct {
 	} `json:"binary"`
 }
 
+// dos servidores pueden pedir el mismo Java a la vez: el segundo espera, y al
+// llegarle el turno ya lo encuentra descargado
+var downloading sync.Mutex
+
 func Download(major int) (string, error) {
+	downloading.Lock()
+	defer downloading.Unlock()
+
 	osName, err := adoptiumOS()
 	if err != nil {
 		return "", err

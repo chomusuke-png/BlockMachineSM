@@ -88,6 +88,7 @@
     "Descargando %s %s...": "Downloading %s %s...",
     "Descargando %s...": "Downloading %s...",
     "Descargando Java %d desde Adoptium...": "Downloading Java %d from Adoptium...",
+    "la descarga dejó de avanzar": "the download stopped making progress",
     "Descargando desde: %s": "Downloading from: %s",
     "Descargando el agente de Playit.gg...": "Downloading the Playit.gg agent...",
     "Descargando la build %s de Paper para %s...": "Downloading Paper build %s for %s...",
