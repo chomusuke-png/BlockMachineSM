@@ -78,6 +78,12 @@ Los servidores funcionan mientras el panel esté abierto. `Ctrl+C` en la termina
 - [Desarrollo](docs/development.md): compilar desde el código fuente
 - [Funciones pendientes](docs/pending-features.md)
 
+## Uso de IA
+
+Este programa se hizo con ayuda de herramientas de IA para programar, investigar, corregir errores y hacer pruebas.
+
+La idea, las funciones y el diseño general son míos. También lo pruebo personalmente con servidores reales. Si algo falla o no se siente bien, [avísenme](https://github.com/chomusuke-png/BlockMachineSM/issues) y lo reviso.
+
 ## Créditos
 
 - Icono: [cubo-de-hierba-minecraft](https://icons8.com/icon/XfjNd4vkhBBy/cubo-de-hierba-minecraft), de [Icons8](https://icons8.com).

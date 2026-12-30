@@ -80,6 +80,12 @@ The guides are only in Spanish for now.
 - [Development](docs/development.md): build from source
 - [Planned features](docs/pending-features.md)
 
+## AI assistance
+
+This program was made with the help of AI tools for programming, research, bug fixing and testing.
+
+The concept, features and overall design are my own. I also test the program myself with real servers. If something breaks or doesn't feel right, [let me know](https://github.com/chomusuke-png/BlockMachineSM/issues) and I'll look into it!
+
 ## Credits
 
 - Icon: [cubo-de-hierba-minecraft](https://icons8.com/icon/XfjNd4vkhBBy/cubo-de-hierba-minecraft), by [Icons8](https://icons8.com).
