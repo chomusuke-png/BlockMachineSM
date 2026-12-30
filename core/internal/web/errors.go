@@ -28,6 +28,7 @@ const (
 	codeBadRequest             = "request.invalid"
 	codeForbiddenOrigin        = "request.origin"
 	codeInstanceBusy           = "instance.busy"
+	codeMemoryLow              = "memory.low"
 	codeConfirmMismatch        = "instance.confirm_mismatch"
 	codeJobNotFound            = "job.not_found"
 	codeEULARequired           = "eula.must_accept"
@@ -69,6 +70,7 @@ const (
 )
 
 var webCodes = []string{
+	codeMemoryLow,
 	codeAuthRequired, codeInvalidCredentials, codeTooManyAttempts, codeSetupDone,
 	codeSetupTokenInvalid, codePasswordWeak, codeUsernameInvalid, codeBadRequest,
 	codeForbiddenOrigin, codeInstanceBusy, codeConfirmMismatch, codeJobNotFound,
@@ -206,6 +208,7 @@ var statusFor = map[string]int{
 	supervisor.CodeEULANotAccepted:   http.StatusConflict,
 	supervisor.CodePropertiesMissing: http.StatusConflict,
 	supervisor.CodeJavaMissing:       http.StatusConflict,
+	codeMemoryLow:                    http.StatusConflict,
 	supervisor.CodeJavaIncompatible:  http.StatusConflict,
 }
 

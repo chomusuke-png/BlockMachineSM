@@ -205,11 +205,23 @@ func InstallServer(dir string, req InstallRequest, globalJava string) (*instance
 
 type Settings struct {
 	RAMGB          *int
+	MinRAMGB       *int
 	TunnelProvider *string
 	Domain         *string
 	TunnelAddress  *string
 	OpenPort       *bool
 	Port           *int
+}
+
+// CheckMinRAM recibe 0 como maxima si es la del programa, que puede cambiar despues
+func CheckMinRAM(minGB, maxGB int) error {
+	if minGB < 0 {
+		return i18n.NewError("settings.ram_invalid", nil)
+	}
+	if maxGB > 0 && minGB > maxGB {
+		return i18n.NewError("settings.min_ram_invalid", i18n.Params{"ram": maxGB})
+	}
+	return nil
 }
 
 // no aplica nada si alguno es invalido, para no dejar la instancia a medio
@@ -231,6 +243,12 @@ func UpdateSettings(dir string, settings Settings) (*instance.InstanceMeta, erro
 	}
 	if settings.RAMGB != nil {
 		meta.RAMGB = *settings.RAMGB
+	}
+	if settings.MinRAMGB != nil {
+		if err := CheckMinRAM(*settings.MinRAMGB, meta.RAMGB); err != nil {
+			return nil, err
+		}
+		meta.MinRAMGB = *settings.MinRAMGB
 	}
 	if settings.TunnelProvider != nil {
 		meta.TunnelProvider = *settings.TunnelProvider

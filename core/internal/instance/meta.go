@@ -13,6 +13,7 @@ type InstanceMeta struct {
 	MCVersion      string   `json:"mc_version"`
 	LoaderVersion  string   `json:"loader_version,omitempty"`
 	RAMGB          int      `json:"ram_gb,omitempty"`
+	MinRAMGB       int      `json:"min_ram_gb,omitempty"`
 	LaunchArgs     []string `json:"launch_args,omitempty"`
 	JavaPath       string   `json:"java_path,omitempty"`
 	JavaMajor      int      `json:"java_major,omitempty"`

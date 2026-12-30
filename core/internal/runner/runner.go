@@ -59,7 +59,7 @@ func (r *Runner) Start(instanceDir string) {
 	}
 
 	ramGB := r.resolveRAM(meta)
-	javaArgs := r.buildJavaArgs(meta, ramGB)
+	javaArgs := r.buildJavaArgs(meta)
 
 	signalChannel := shutdown.Signals()
 	defer signal.Stop(signalChannel)
@@ -249,8 +249,8 @@ func (r *Runner) verifyLaunchTarget(instanceDir string, meta *instance.InstanceM
 	return launch.VerifyTarget(instanceDir, r.cfg.JarName, meta)
 }
 
-func (r *Runner) buildJavaArgs(meta *instance.InstanceMeta, ramGB int) []string {
-	return launch.JavaArgs(r.cfg.JarName, meta, ramGB)
+func (r *Runner) buildJavaArgs(meta *instance.InstanceMeta) []string {
+	return launch.JavaArgs(r.cfg, meta)
 }
 
 func javaRequirement(meta *instance.InstanceMeta) java.Requirement {

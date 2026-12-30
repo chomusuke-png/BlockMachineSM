@@ -26,7 +26,7 @@ En pantallas angostas, como las de un celular, el menú es un botón abajo que d
 
 ## Servidores
 
-La página principal muestra todas las instancias con su estado, y los totales de jugadores conectados, espacio en disco, CPU y RAM. Los de CPU y RAM dicen también a cuánto está la máquina entera, contando los demás programas, y arden desde el 80 %. En cada servidor, la RAM es la que ocupa su proceso de Java y la barra muestra qué parte es de la del equipo. Suele pasar de la asignada, que limita solo la memoria del juego: con mods, cuenta con unos 2 GB más. Desde ahí se inician, detienen y reinician.
+La página principal muestra todas las instancias con su estado, y los totales de jugadores conectados, espacio en disco, CPU y RAM. Los de CPU y RAM dicen también a cuánto está la máquina entera, contando los demás programas, y arden desde el 80 %. En cada servidor, la RAM es la que ocupa su proceso de Java y la barra muestra qué parte es de la del equipo. Suele pasar de la asignada, que limita solo la memoria del juego: con mods, cuenta con unos 2 GB más. Desde ahí se inician, detienen y reinician. Si al equipo le queda menos RAM libre que la asignada al servidor, pregunta antes de iniciarlo.
 
 **Nueva instancia** es un asistente de cuatro pasos: instancia, servidor, mundo y revisar. Al confirmar instala el servidor, genera `server.properties` y acepta el EULA. Propone un puerto libre, avisa si eliges uno que ya usa otro servidor u otro programa del equipo, y tiene un dado que pone uno libre al azar. También deja poner una semilla, y el icono y el mensaje con el mismo editor de Ajustes. Si cierras la página a la mitad, la instalación sigue, y el asistente retoma desde lo que falte.
 

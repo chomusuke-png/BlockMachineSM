@@ -12,6 +12,7 @@ type Config struct {
 	JavaPath         string `json:"java_path"`
 	JarName          string `json:"jar_name"`
 	RAMGB            int    `json:"ram_gb"`
+	MinRAMGB         int    `json:"min_ram_gb,omitempty"`
 	PlayitPath       string `json:"playit_path"`
 	NgrokPath        string `json:"ngrok_path"`
 	NgrokAuthToken   string `json:"ngrok_authtoken,omitempty"`

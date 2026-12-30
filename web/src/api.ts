@@ -179,6 +179,7 @@ export interface Instance {
   mcVersion?: string
   loaderVersion?: string
   ramGB: number
+  minRamGB: number
   effectiveRamGB: number
   tunnel: 'playit' | 'ngrok' | 'domain' | 'none'
   domain?: string
@@ -322,6 +323,7 @@ export interface Textures {
 export interface Settings {
   javaPath: string
   ramGB: number
+  minRamGB: number
   language: string
   systemLanguage: string
   disableUpdateCheck: boolean
@@ -711,15 +713,15 @@ export const api = {
 
   instances: () => request<Instance[]>('GET', '/api/instances'),
   instance: (name: string) => request<Instance>('GET', `/api/instances/${encode(name)}`),
-  createInstance: (name: string, ramGB: number, tunnel: string, domain = '', openPort = false) =>
-    request<Instance>('POST', '/api/instances', { name, ramGB, tunnel, domain, openPort }),
+  createInstance: (name: string, ramGB: number, minRamGB: number, tunnel: string, domain = '', openPort = false) =>
+    request<Instance>('POST', '/api/instances', { name, ramGB, minRamGB, tunnel, domain, openPort }),
   port: (name: string, port?: number) => request<PortUse>('GET', `/api/instances/${encode(name)}/port${port ? `?port=${port}` : ''}`),
   newPort: (port?: number) => request<PortUse>('GET', `/api/catalog/port${port ? `?port=${port}` : ''}`),
   newDomainRecords: (domain: string, port: number) => request<DomainRecords>('GET', `/api/catalog/domain?domain=${encode(domain)}&port=${port}`),
   checkNewDomain: (domain: string, port: number) => request<DomainCheck>('POST', `/api/catalog/domain/check?domain=${encode(domain)}&port=${port}`),
   deleteInstance: (name: string, confirm: string) =>
     request<void>('DELETE', `/api/instances/${encode(name)}`, { confirm }),
-  updateSettings: (name: string, settings: { ramGB?: number; tunnel?: string; domain?: string; tunnelAddress?: string; openPort?: boolean; port?: number }) =>
+  updateSettings: (name: string, settings: { ramGB?: number; minRamGB?: number; tunnel?: string; domain?: string; tunnelAddress?: string; openPort?: boolean; port?: number }) =>
     request<Instance>('PATCH', `/api/instances/${encode(name)}/settings`, settings),
   discardPack: (name: string) => request<Instance>('DELETE', `/api/instances/${encode(name)}/modpack`),
   searchPacks: (source: PackSource, text: string, page: number) =>
@@ -740,8 +742,8 @@ export const api = {
     request<Instance>('POST', `/api/instances/${encode(name)}/properties`, form),
   acceptEula: (name: string) => request<Instance>('POST', `/api/instances/${encode(name)}/eula`, { accepted: true }),
 
-  start: (name: string, ignoreJavaMismatch = false) =>
-    request<Status>('POST', `/api/instances/${encode(name)}/start`, ignoreJavaMismatch ? { ignoreJavaMismatch } : undefined),
+  start: (name: string, ignore: { ignoreJavaMismatch?: boolean; ignoreLowMemory?: boolean } = {}) =>
+    request<Status>('POST', `/api/instances/${encode(name)}/start`, ignore),
   stop: (name: string) => request<Status>('POST', `/api/instances/${encode(name)}/stop`),
   restart: (name: string) => request<Status>('POST', `/api/instances/${encode(name)}/restart`),
   command: (name: string, command: string) => request<void>('POST', `/api/instances/${encode(name)}/command`, { command }),

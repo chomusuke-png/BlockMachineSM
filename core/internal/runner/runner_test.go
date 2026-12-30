@@ -16,7 +16,7 @@ func testRunner() *Runner {
 }
 
 func TestBuildJavaArgsJarLoader(t *testing.T) {
-	got := testRunner().buildJavaArgs(&instance.InstanceMeta{LoaderType: "paper"}, 6)
+	got := testRunner().buildJavaArgs(&instance.InstanceMeta{LoaderType: "paper", RAMGB: 6})
 
 	want := []string{"-Xmx6G", "-Xms6G", "-jar", "server.jar", "nogui"}
 	if !slices.Equal(got, want) {
@@ -28,6 +28,7 @@ func TestBuildJavaArgsJarLoader(t *testing.T) {
 // antes del args file del loader (que declara la main class).
 func TestBuildJavaArgsForgeRAMPosition(t *testing.T) {
 	meta := &instance.InstanceMeta{
+		RAMGB:      8,
 		LoaderType: "forge",
 		LaunchArgs: []string{
 			"@user_jvm_args.txt",
@@ -36,7 +37,7 @@ func TestBuildJavaArgsForgeRAMPosition(t *testing.T) {
 		},
 	}
 
-	got := testRunner().buildJavaArgs(meta, 8)
+	got := testRunner().buildJavaArgs(meta)
 
 	want := []string{
 		"@user_jvm_args.txt",
@@ -56,7 +57,7 @@ func TestBuildJavaArgsForgeWithoutUserJvmArgs(t *testing.T) {
 		LaunchArgs: []string{"@libraries/forge/win_args.txt", "nogui"},
 	}
 
-	got := testRunner().buildJavaArgs(meta, 4)
+	got := testRunner().buildJavaArgs(meta)
 
 	want := []string{"-Xmx4G", "-Xms4G", "@libraries/forge/win_args.txt", "nogui"}
 	if !slices.Equal(got, want) {
@@ -68,7 +69,7 @@ func TestBuildJavaArgsDoesNotMutateMeta(t *testing.T) {
 	original := []string{"@user_jvm_args.txt", "@libraries/forge/win_args.txt", "nogui"}
 	meta := &instance.InstanceMeta{LoaderType: "forge", LaunchArgs: slices.Clone(original)}
 
-	testRunner().buildJavaArgs(meta, 4)
+	testRunner().buildJavaArgs(meta)
 
 	if !slices.Equal(meta.LaunchArgs, original) {
 		t.Errorf("launch_args mutado: got %q, want %q", meta.LaunchArgs, original)
@@ -98,11 +99,12 @@ func TestVerifyLaunchTargetQuiltLauncher(t *testing.T) {
 
 func TestBuildJavaArgsQuiltRAMPosition(t *testing.T) {
 	meta := &instance.InstanceMeta{
+		RAMGB:      6,
 		LoaderType: "quilt",
 		LaunchArgs: []string{"-jar", "quilt-server-launch.jar", "nogui"},
 	}
 
-	got := testRunner().buildJavaArgs(meta, 6)
+	got := testRunner().buildJavaArgs(meta)
 	want := []string{"-Xmx6G", "-Xms6G", "-jar", "quilt-server-launch.jar", "nogui"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)

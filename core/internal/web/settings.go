@@ -11,12 +11,14 @@ import (
 	"minecraft-manager/internal/downloader"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/playit"
+	"minecraft-manager/internal/service"
 )
 
 // los tokens y claves nunca se devuelven, solo si estan puestos
 type settingsView struct {
 	JavaPath           string `json:"javaPath"`
 	RAMGB              int    `json:"ramGB"`
+	MinRAMGB           int    `json:"minRamGB"`
 	Language           string `json:"language"`
 	SystemLanguage     string `json:"systemLanguage"`
 	DisableUpdateCheck bool   `json:"disableUpdateCheck"`
@@ -40,6 +42,7 @@ func (s *Server) settingsView() settingsView {
 	view := settingsView{
 		JavaPath:           cfg.JavaPath,
 		RAMGB:              cfg.RAMGB,
+		MinRAMGB:           cfg.MinRAMGB,
 		Language:           cfg.Language,
 		SystemLanguage:     i18n.SystemLanguage(),
 		DisableUpdateCheck: cfg.DisableUpdateCheck,
@@ -69,6 +72,7 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		JavaPath           *string `json:"javaPath"`
 		RAMGB              *int    `json:"ramGB"`
+		MinRAMGB           *int    `json:"minRamGB"`
 		Language           *string `json:"language"`
 		DisableUpdateCheck *bool   `json:"disableUpdateCheck"`
 		NgrokAuthToken     *string `json:"ngrokAuthToken"`
@@ -85,6 +89,7 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 	entry := audited(r)
 	entry.changed("javaPath", body.JavaPath != nil)
 	entry.changed("ram", body.RAMGB != nil)
+	entry.changed("minRam", body.MinRAMGB != nil)
 	entry.changed("language", body.Language != nil)
 	entry.changed("updateCheck", body.DisableUpdateCheck != nil)
 	entry.changed("ngrokToken", body.NgrokAuthToken != nil)
@@ -130,6 +135,12 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 				return i18n.NewError("settings.global_ram_invalid", nil)
 			}
 			cfg.RAMGB = *body.RAMGB
+		}
+		if body.MinRAMGB != nil {
+			if err := service.CheckMinRAM(*body.MinRAMGB, cfg.RAMGB); err != nil {
+				return err
+			}
+			cfg.MinRAMGB = *body.MinRAMGB
 		}
 		if body.Language != nil {
 			language := strings.TrimSpace(*body.Language)

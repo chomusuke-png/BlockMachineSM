@@ -149,6 +149,7 @@ func setup(t *testing.T) (*Server, *fakeServers, *client) {
 	t.Cleanup(func() { panel.Close() })
 	panel.saveTimeout = 50 * time.Millisecond
 	panel.ops = operations{
+		machineMemory:  func() (uint64, uint64, error) { return 0, 64 << 30, nil },
 		resolveInstall: func(req service.InstallRequest) (service.Plan, error) { return service.Plan{}, nil },
 		install: func(dir string, req service.InstallRequest, _ string) (*instance.InstanceMeta, error) {
 			if req.LoaderType == "falla" {

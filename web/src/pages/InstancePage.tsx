@@ -17,7 +17,7 @@ import { JobBanner } from '../components/JobBanner'
 import { PixelIcon } from '../components/PixelIcon'
 import { PlayitTunnel } from '../components/PlayitTunnel'
 import { PortField } from '../components/PortField'
-import { RamHint } from '../components/RamHint'
+import { RamFields } from '../components/RamFields'
 import { ServerFields } from '../components/ServerFields'
 import { ServerBanner } from '../components/ServerBanner'
 import { ServerIcon } from '../components/ServerIcon'
@@ -33,6 +33,7 @@ import { AddonsTab, PropertiesTab } from './InstanceTabs'
 import { PlayersTab } from './PlayersTab'
 import { TasksTab } from './TasksTab'
 import { WorldsTab } from './WorldsTab'
+import { startServer } from '../components/startServer'
 
 const javaCodes = ['java.missing', 'java.incompatible', 'server.java_mismatch']
 
@@ -207,7 +208,7 @@ function Header({
             </button>
           )}
           {!active && can(instance, 'server.start') && (
-            <button type="button" className="btn btn-green" disabled={!ready || busy} onClick={() => void run(() => api.start(instance.name))}>
+            <button type="button" className="btn btn-green" disabled={!ready || busy} onClick={() => void run(() => startServer(t, instance.name))}>
               <PixelIcon name="start" />
               {t('action.start')}
             </button>
@@ -247,8 +248,7 @@ function Readiness({
   async function startAnyway() {
     setError(null)
     try {
-      await api.start(instance.name, true)
-      onJavaFixed()
+      if (await startServer(t, instance.name, true)) onJavaFixed()
     } catch (err) {
       setError(err)
     }
@@ -550,6 +550,7 @@ function GeneralSettings({ instance, onSaved }: { instance: Instance; onSaved: (
   const general = can(instance, 'instance.settings')
   const canTunnel = can(instance, 'instance.tunnel')
   const [ram, setRam] = useState(instance.ramGB)
+  const [minRam, setMinRam] = useState(instance.minRamGB)
   const [tunnel, setTunnel] = useState<string>(instance.tunnel)
   const [domain, setDomain] = useState(instance.domain ?? '')
   const [tunnelAddress, setTunnelAddress] = useState(instance.tunnelAddress ?? '')
@@ -567,7 +568,7 @@ function GeneralSettings({ instance, onSaved }: { instance: Instance; onSaved: (
     setSaved(false)
     try {
       const updated = await api.updateSettings(instance.name, {
-        ...(general ? { ramGB: ram } : {}),
+        ...(general ? { ramGB: ram, minRamGB: minRam } : {}),
         ...(canTunnel
           ? {
               tunnel,
@@ -601,24 +602,7 @@ function GeneralSettings({ instance, onSaved }: { instance: Instance; onSaved: (
           </div>
         )}
         <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }} className="grid-2">
-          {general && (
-            <div className="form-row">
-              <label htmlFor="settings-ram">{t('settings.ram')}</label>
-              <input
-                id="settings-ram"
-                type="number"
-                min={0}
-                className="field"
-                value={ram}
-                onChange={(e) => setRam(Number(e.target.value))}
-                aria-describedby="settings-ram-hint"
-              />
-              <span id="settings-ram-hint" className="muted small">
-                {t('create.ramHint')}
-                <RamHint ram={ram} />
-              </span>
-            </div>
-          )}
+          {general && <RamFields id="settings" min={minRam} max={ram} onMin={setMinRam} onMax={setRam} />}
           {canTunnel && (
             <div className="form-row">
               <label htmlFor="settings-tunnel">{t('settings.tunnel')}</label>

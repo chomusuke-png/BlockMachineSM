@@ -6,6 +6,7 @@ import { Flames } from './Flames'
 import { isActive } from './helpers'
 import { PixelIcon } from './PixelIcon'
 import { ErrorAlert, Modal } from './ui'
+import { startServer } from './startServer'
 
 const dismissedKey = (instance: string) => `msm.crash.${instance}`
 
@@ -101,7 +102,7 @@ function DisableSuspect({ instance, suspect, onClose }: { instance: Instance; su
     setError(null)
     try {
       await api.toggleAddon(instance.name, 'mods', suspect.mod, false)
-      if (starts) await api.start(instance.name)
+      if (starts) await startServer(t, instance.name)
       onClose()
     } catch (failure) {
       setError(failure)

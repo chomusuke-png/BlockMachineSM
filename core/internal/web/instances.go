@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -19,6 +20,7 @@ import (
 	"minecraft-manager/internal/launch"
 	"minecraft-manager/internal/lock"
 	"minecraft-manager/internal/modpack"
+	"minecraft-manager/internal/procstats"
 	"minecraft-manager/internal/properties"
 	"minecraft-manager/internal/service"
 	"minecraft-manager/internal/skins"
@@ -26,6 +28,7 @@ import (
 )
 
 type operations struct {
+	machineMemory     func() (used, total uint64, err error)
 	resolveInstall    func(req service.InstallRequest) (service.Plan, error)
 	install           func(dir string, req service.InstallRequest, globalJava string) (*instance.InstanceMeta, error)
 	resolveJava       func(req java.Requirement, candidate string) (string, error)
@@ -53,6 +56,7 @@ type operations struct {
 func defaultOperations() operations {
 	accounts := skins.New()
 	return operations{
+		machineMemory:     procstats.MachineMemory,
 		resolveInstall:    service.ResolveInstall,
 		install:           service.InstallServer,
 		resolveJava:       java.ResolveAuto,
@@ -84,6 +88,7 @@ type instanceView struct {
 	MCVersion      string `json:"mcVersion,omitempty"`
 	LoaderVersion  string `json:"loaderVersion,omitempty"`
 	RAMGB          int    `json:"ramGB"`
+	MinRAMGB       int    `json:"minRamGB"`
 	EffectiveRAMGB int    `json:"effectiveRamGB"`
 	Tunnel         string `json:"tunnel"`
 	Domain         string `json:"domain,omitempty"`
@@ -141,6 +146,7 @@ func (s *Server) view(summary instance.Summary, id identity, language string) in
 		MCVersion:       meta.MCVersion,
 		LoaderVersion:   meta.LoaderVersion,
 		RAMGB:           meta.RAMGB,
+		MinRAMGB:        meta.MinRAMGB,
 		EffectiveRAMGB:  launch.RAM(cfg, meta),
 		Tunnel:          summary.Tunnel(),
 		Domain:          meta.Domain,
@@ -202,6 +208,7 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name     string `json:"name"`
 		RAMGB    int    `json:"ramGB"`
+		MinRAMGB int    `json:"minRamGB"`
 		Tunnel   string `json:"tunnel"`
 		Domain   string `json:"domain"`
 		OpenPort bool   `json:"openPort"`
@@ -214,6 +221,10 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 
 	if body.RAMGB < 0 {
 		writeError(w, r, i18n.NewError("settings.ram_invalid", nil))
+		return
+	}
+	if err := service.CheckMinRAM(body.MinRAMGB, body.RAMGB); err != nil {
+		writeError(w, r, err)
 		return
 	}
 	if body.Tunnel == "" {
@@ -244,7 +255,7 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 		}
 		s.events.forget(body.Name)
 	}
-	if _, err := instance.Create(body.Name, instance.InstanceMeta{RAMGB: body.RAMGB, TunnelProvider: body.Tunnel, Domain: body.Domain, OpenPort: body.OpenPort}); err != nil {
+	if _, err := instance.Create(body.Name, instance.InstanceMeta{RAMGB: body.RAMGB, MinRAMGB: body.MinRAMGB, TunnelProvider: body.Tunnel, Domain: body.Domain, OpenPort: body.OpenPort}); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -335,6 +346,7 @@ func (s *Server) handleDeleteInstance(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RAMGB         *int    `json:"ramGB"`
+		MinRAMGB      *int    `json:"minRamGB"`
 		Tunnel        *string `json:"tunnel"`
 		Domain        *string `json:"domain"`
 		TunnelAddress *string `json:"tunnelAddress"`
@@ -347,6 +359,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	entry := audited(r)
 	entry.changed("ram", body.RAMGB != nil)
+	entry.changed("minRam", body.MinRAMGB != nil)
 	entry.changed("port", body.Port != nil)
 	entry.changed("tunnel", body.Tunnel != nil)
 	entry.changed("domain", body.Domain != nil)
@@ -358,13 +371,13 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := who(r)
-	if ((body.RAMGB != nil || body.Port != nil) && !id.can(summary.Name, permSettings)) ||
+	if ((body.RAMGB != nil || body.MinRAMGB != nil || body.Port != nil) && !id.can(summary.Name, permSettings)) ||
 		((body.Tunnel != nil || body.Domain != nil || body.TunnelAddress != nil || body.OpenPort != nil) && !id.can(summary.Name, permTunnel)) {
 		writeError(w, r, i18n.NewError(codeForbidden, nil))
 		return
 	}
 
-	settings := service.Settings{RAMGB: body.RAMGB, TunnelProvider: body.Tunnel, Domain: body.Domain, TunnelAddress: body.TunnelAddress, OpenPort: body.OpenPort, Port: body.Port}
+	settings := service.Settings{RAMGB: body.RAMGB, MinRAMGB: body.MinRAMGB, TunnelProvider: body.Tunnel, Domain: body.Domain, TunnelAddress: body.TunnelAddress, OpenPort: body.OpenPort, Port: body.Port}
 	meta, err := service.UpdateSettings(summary.Dir, settings)
 	if err != nil {
 		writeError(w, r, err)
@@ -650,6 +663,7 @@ func (s *Server) handleAcceptEULA(w http.ResponseWriter, r *http.Request) {
 
 type startBody struct {
 	IgnoreJavaMismatch bool `json:"ignoreJavaMismatch"`
+	IgnoreLowMemory    bool `json:"ignoreLowMemory"`
 }
 
 func readOptionalJSON(w http.ResponseWriter, r *http.Request, target any) error {
@@ -657,6 +671,28 @@ func readOptionalJSON(w http.ResponseWriter, r *http.Request, target any) error 
 		return nil
 	}
 	return readJSON(w, r, target)
+}
+
+func (s *Server) enoughMemory(name string) error {
+	summary, err := instance.Get(name)
+	if err != nil || isActive(s.servers.Status(name).State) {
+		// lo dice mejor quien lo enciende
+		return nil
+	}
+	meta := summary.Meta
+	if meta == nil {
+		meta = &instance.InstanceMeta{}
+	}
+	used, total, err := s.ops.machineMemory()
+	if err != nil {
+		return nil
+	}
+	ram := launch.RAM(s.store.Get(), meta)
+	free := float64(total-used) / (1 << 30)
+	if free >= float64(ram) {
+		return nil
+	}
+	return i18n.NewError(codeMemoryLow, i18n.Params{"name": name, "ram": ram, "free": fmt.Sprintf("%.1f", free)})
 }
 
 func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
@@ -669,6 +705,14 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 	if s.jobs.busy(name) {
 		writeError(w, r, i18n.NewError(codeInstanceBusy, i18n.Params{"name": name}))
 		return
+	}
+	// solo a quien lo enciende a mano, que puede decidir: una tarea no tiene a
+	// quien preguntarle
+	if !body.IgnoreLowMemory {
+		if err := s.enoughMemory(name); err != nil {
+			writeError(w, r, err)
+			return
+		}
 	}
 	if err := s.servers.Start(name, supervisor.StartOptions{IgnoreJavaMismatch: body.IgnoreJavaMismatch, By: who(r).username}); err != nil {
 		writeError(w, r, err)

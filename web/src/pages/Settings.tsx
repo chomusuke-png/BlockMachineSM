@@ -6,7 +6,7 @@ import { AppearanceSettings } from '../components/Appearance'
 import { ConnectionSettings } from '../components/Connections'
 import { IntegrationSettings } from '../components/IntegrationSettings'
 import { NoticeSettings } from '../components/NoticeSettings'
-import { RamHint } from '../components/RamHint'
+import { RamFields } from '../components/RamFields'
 import { ErrorAlert } from '../components/ui'
 import { useSession } from '../session'
 import { visibleSections } from '../settingsSections'
@@ -75,6 +75,7 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
   const { t } = useTranslation()
   const [javaPath, setJavaPath] = useState(settings.javaPath)
   const [ram, setRam] = useState(settings.ramGB)
+  const [minRam, setMinRam] = useState(settings.minRamGB)
   const [language, setLanguage] = useState(settings.language)
   const [backupsPath, setBackupsPath] = useState(settings.backupsPath)
   const [updateCheck, setUpdateCheck] = useState(!settings.disableUpdateCheck)
@@ -90,6 +91,7 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
         await api.updateGlobalSettings({
           javaPath,
           ramGB: ram,
+          minRamGB: minRam,
           language,
           backupsPath,
           disableUpdateCheck: !updateCheck,
@@ -116,29 +118,14 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
           </div>
         )}
         <div className="grid-2">
-          <div className="form-row">
+          <div className="form-row" style={{ gridColumn: '1 / -1' }}>
             <label htmlFor="java-path">{t('global.javaPath')}</label>
             <input id="java-path" className="field" value={javaPath} onChange={(e) => setJavaPath(e.target.value)} aria-describedby="java-path-hint" />
             <span id="java-path-hint" className="muted small">
               {t('global.javaPathHint')}
             </span>
           </div>
-          <div className="form-row">
-            <label htmlFor="global-ram">{t('global.ramGB')}</label>
-            <input
-              id="global-ram"
-              type="number"
-              min={1}
-              className="field"
-              value={ram}
-              onChange={(e) => setRam(Number(e.target.value))}
-              aria-describedby="global-ram-hint"
-            />
-            <span id="global-ram-hint" className="muted small">
-              {t('global.ramGBHint')}
-              <RamHint ram={ram} />
-            </span>
-          </div>
+          <RamFields id="global" program min={minRam} max={ram} onMin={setMinRam} onMax={setRam} />
         </div>
         <h3 className="shadow">{t('program.backups')}</h3>
         <div className="form-row">

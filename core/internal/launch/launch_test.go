@@ -2,6 +2,7 @@ package launch
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"minecraft-manager/internal/config"
@@ -48,6 +49,18 @@ func TestJavaMismatchSniffer(t *testing.T) {
 		}
 		if passedThrough.String() != c.line {
 			t.Errorf("%s: la salida no pasó intacta", c.name)
+		}
+	}
+}
+
+func TestInitialRAM(t *testing.T) {
+	for _, test := range []struct {
+		global, min, ram int
+		want             string
+	}{{0, 0, 8, "-Xmx8G -Xms8G"}, {0, 2, 8, "-Xmx8G -Xms2G"}, {0, 6, 4, "-Xmx4G -Xms4G"}, {1, 0, 8, "-Xmx8G -Xms1G"}, {1, 3, 8, "-Xmx8G -Xms3G"}, {1, 0, 0, "-Xmx4G -Xms1G"}} {
+		got := strings.Join(JavaArgs(&config.Config{RAMGB: 4, MinRAMGB: test.global}, &instance.InstanceMeta{MinRAMGB: test.min, RAMGB: test.ram})[:2], " ")
+		if got != test.want {
+			t.Errorf("%+v: got %s", test, got)
 		}
 	}
 }

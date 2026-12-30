@@ -14,6 +14,7 @@ import { can, canSetUp, useSession } from '../session'
 import { ServerIcon } from '../components/ServerIcon'
 import { useDiskSizes } from '../components/useDiskSize'
 import { useServers } from '../components/useServers'
+import { startServer } from '../components/startServer'
 
 const burnsAt = 80
 const machineEveryMs = 10000
@@ -152,7 +153,7 @@ function InstanceCard({ instance, bytes, onChanged }: { instance: Instance; byte
     setError(null)
     try {
       if (active) await api.stop(instance.name)
-      else await api.start(instance.name)
+      else await startServer(t, instance.name)
     } catch (err) {
       setError(err)
       void onChanged()

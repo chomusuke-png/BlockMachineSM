@@ -49,6 +49,8 @@
     "arclight.base_unavailable": "Arclight does not run on {base} for Minecraft {mcVersion}.",
     "install.failed": "Error installing {loader} {mcVersion}: {error}",
     "install.meta_not_saved": "The server was installed but instance.json could not be saved: {error}",
+    "settings.min_ram_invalid": "Minimum memory use can't be more than the maximum ({ram} GB).",
+    "memory.low": "'{name}' has {ram} GB of RAM assigned, and the computer has {free} GB free. It may run slowly or close.",
     "settings.ram_invalid": "RAM can't be negative.",
     "settings.tunnel_unknown": "Unknown tunnel: {tunnel}.",
     "instance.name_empty": "The name can't be empty.",

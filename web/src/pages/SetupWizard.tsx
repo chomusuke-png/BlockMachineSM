@@ -8,7 +8,7 @@ import { type ChosenPack, ModpackPicker, PackReview, packName } from '../compone
 import { PixelIcon } from '../components/PixelIcon'
 import { PlayitTunnel } from '../components/PlayitTunnel'
 import { BannerEditor, type NewIcon } from '../components/ServerBanner'
-import { RamHint } from '../components/RamHint'
+import { RamFields } from '../components/RamFields'
 import { ServerFields } from '../components/ServerFields'
 import { useServerChoice } from '../components/useServerChoice'
 import { WorldFields } from '../components/WorldFields'
@@ -17,6 +17,7 @@ import { encodeMotd } from '../components/motd'
 import { ErrorAlert } from '../components/ui'
 import { useSession } from '../session'
 import { useStream } from '../stream'
+import { startServer } from '../components/startServer'
 
 type Step = 'instance' | 'server' | 'world' | 'domain' | 'review'
 type Phase = 'loading' | 'form' | 'installing' | 'done'
@@ -55,6 +56,7 @@ export function SetupWizard() {
 
   const [name, setName] = useState('')
   const [ram, setRam] = useState(0)
+  const [minRam, setMinRam] = useState(0)
   const [tunnel, setTunnel] = useState('playit')
   const { admin } = useSession()
   const [playitLinked, setPlayitLinked] = useState(false)
@@ -184,6 +186,7 @@ export function SetupWizard() {
       if (fromPack && !pack) return t('modpack.required')
       if (!name.trim()) return t('setup.nameRequired')
       if (!namePattern.test(name.trim())) return t('create.nameHint')
+      if (ram > 0 && minRam > ram) return t('ram.minTooBig')
     }
     if (step === 'server' && !server.loader) return t('setup.serverRequired')
     if (step === 'server' && server.unsupportedMc) return t('setup.versionInvalid')
@@ -216,6 +219,7 @@ export function SetupWizard() {
     if (!chosen) {
       setName('')
       setRam(0)
+      setMinRam(0)
     }
   }
 
@@ -288,7 +292,7 @@ export function SetupWizard() {
     let current = instance
     try {
       if (!current) {
-        current = await api.createInstance(name.trim(), ram, tunnel, tunnel === 'domain' ? domain.trim() : '', tunnel === 'domain' && openPort)
+        current = await api.createInstance(name.trim(), ram, minRam, tunnel, tunnel === 'domain' ? domain.trim() : '', tunnel === 'domain' && openPort)
         setInstance(current)
         createdHere.current = current.name
       }
@@ -384,21 +388,14 @@ export function SetupWizard() {
 
             {step === 'instance' && (!fromPack || pack) && (
               <div className="grid-2">
-                <div className="form-row">
+                <div className="form-row" style={{ gridColumn: '1 / -1' }}>
                   <label htmlFor="new-name">{t('create.name')}</label>
                   <input id="new-name" className="field" value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-describedby="new-name-hint" />
                   <span id="new-name-hint" className="muted small">
                     {t('create.nameHint')}
                   </span>
                 </div>
-                <div className="form-row">
-                  <label htmlFor="new-ram">{t('create.ram')}</label>
-                  <input id="new-ram" type="number" min={0} className="field" value={ram} onChange={(e) => setRam(Number(e.target.value))} aria-describedby="new-ram-hint" />
-                  <span id="new-ram-hint" className="muted small">
-                    {t('create.ramHint')}
-                    <RamHint ram={ram} />
-                  </span>
-                </div>
+                <RamFields id="new" min={minRam} max={ram} onMin={setMinRam} onMax={setRam} />
                 <div className="form-row">
                   <label htmlFor="new-tunnel">{t('create.tunnel')}</label>
                   <select id="new-tunnel" className="field" value={tunnel} onChange={(e) => setTunnel(e.target.value)} aria-describedby="new-tunnel-hint">
@@ -445,7 +442,7 @@ export function SetupWizard() {
 
             {step === 'domain' && world && <DomainStep domain={domain} port={world.port} openPort={openPort} onChange={setDomain} onOpenPort={setOpenPort} />}
 
-            {step === 'review' && <Review domain={domain} instance={instance} name={name} ram={ram} tunnel={tunnel} steps={steps} server={server.choice} effectiveMc={server.effectiveMc} world={world} />}
+            {step === 'review' && <Review domain={domain} instance={instance} name={name} ram={ram} minRam={minRam} tunnel={tunnel} steps={steps} server={server.choice} effectiveMc={server.effectiveMc} world={world} />}
             {step === 'review' && pack && !instance?.modpackPending && !instance?.installed && (
               <PackReview pack={pack.preview} optional={optional} onOptional={setOptional} onChange={updatePack} />
             )}
@@ -565,6 +562,7 @@ function Review({
   instance,
   name,
   ram,
+  minRam,
   tunnel,
   steps,
   server,
@@ -575,6 +573,7 @@ function Review({
   instance: Instance | null
   name: string
   ram: number
+  minRam: number
   tunnel: string
   steps: Step[]
   server: { loaderType: string; mcVersion: string; loaderVersion: string; arclightBase: string }
@@ -582,7 +581,9 @@ function Review({
   world: PropertiesForm | null
 }) {
   const { t } = useTranslation()
-  const ramText = (instance ? instance.ramGB : ram) > 0 ? t('common.gb', { value: instance ? instance.ramGB : ram }) : t('setup.ramGlobal')
+  const max = instance ? instance.ramGB : ram
+  const min = instance ? instance.minRamGB : minRam
+  const ramText = max === 0 ? t('setup.ramGlobal') : min > 0 && min < max ? t('ram.range', { min, max }) : t('common.gb', { value: max })
   const difficulty = world ? t(`properties.difficulty.${world.hardcore ? 'hardcore' : world.difficulty}`) : ''
 
   return (
@@ -633,8 +634,8 @@ function Done({ instance, tunnel, warning }: { instance: Instance; tunnel: boole
     setStarting(true)
     setError(null)
     try {
-      await api.start(instance.name)
-      navigate(page)
+      if (await startServer(t, instance.name)) navigate(page)
+      else setStarting(false)
     } catch (err) {
       setError(err)
       setStarting(false)

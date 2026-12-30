@@ -2,6 +2,7 @@ package launch
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"minecraft-manager/internal/i18n"
@@ -67,14 +68,21 @@ func VerifyTarget(instanceDir, jarName string, meta *instance.InstanceMeta) erro
 	return nil
 }
 
-func JavaArgs(jarName string, meta *instance.InstanceMeta, ramGB int) []string {
+func JavaArgs(cfg *config.Config, meta *instance.InstanceMeta) []string {
+	ramGB := RAM(cfg, meta)
+	initialGB := ramGB
+	// la minima y la maxima pueden venir de lugares distintos, y Java no abre si la
+	// minima es mayor
+	if wanted := cmp.Or(meta.MinRAMGB, cfg.MinRAMGB); wanted > 0 {
+		initialGB = min(wanted, ramGB)
+	}
 	ramArgs := []string{
 		fmt.Sprintf("-Xmx%dG", ramGB),
-		fmt.Sprintf("-Xms%dG", ramGB),
+		fmt.Sprintf("-Xms%dG", initialGB),
 	}
 
 	if len(meta.LaunchArgs) == 0 {
-		return append(ramArgs, "-jar", jarName, "nogui")
+		return append(ramArgs, "-jar", cfg.JarName, "nogui")
 	}
 
 	// La RAM va después de @user_jvm_args.txt, para que el valor del manager gane

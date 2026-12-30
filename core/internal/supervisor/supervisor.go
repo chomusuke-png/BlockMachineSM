@@ -344,7 +344,7 @@ func (s *Supervisor) check(summary instance.Summary, opts StartOptions) (plan, e
 	return plan{
 		meta:     meta,
 		javaPath: javaPath,
-		args:     append(slices.Clone(consoleArgs), launch.JavaArgs(cfg.JarName, meta, ramGB)...),
+		args:     append(slices.Clone(consoleArgs), launch.JavaArgs(cfg, meta)...),
 		ramGB:    ramGB,
 		tunnel:   summary.Tunnel(),
 	}, nil
