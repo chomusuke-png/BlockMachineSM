@@ -455,7 +455,7 @@ a.menu-title:hover, .menu-title.active { color: var(--yellow); }
   .theme-editor-actions > .btn-green { flex: 1; }
 }
 .font-cards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.font-sample { font-size: 18px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.font-sample { font-size: 18px; line-height: 24px; height: 24px; max-width: 100%; overflow: hidden; white-space: nowrap; }
 .rotation { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
 .rotation .field { width: auto; }
 .rotation input.field { width: 90px; }
