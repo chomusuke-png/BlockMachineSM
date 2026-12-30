@@ -205,6 +205,14 @@ func (d *Downloader) DownloadVanilla(version string) (string, error) {
 
 const playitPinnedVersion = "v0.17.1"
 
+// van fijos junto con la version: asi no se instala nada sin comprobar aunque
+// GitHub no responda, ni si alguien cambia los archivos de ese release
+var playitSHA256 = map[string]string{
+	"playit-windows-x86_64.exe": "b2bcff05044d1b01f3d557e4fc9e8f4df4bf8fc328df3010380f82d9c7565684",
+	"playit-linux-amd64":        "e78d463d93aa1e3ec36a06ded5a1f4fe879905fdceb865df8f4cef6124f8a555",
+	"playit-linux-aarch64":      "cd3fa1cedac40a71d80a120e6353e08836308840340b58e659e8f25d00601f66",
+}
+
 func playitAssetName() (string, error) {
 	switch runtime.GOOS {
 	case "windows":
@@ -241,14 +249,7 @@ func (d *Downloader) DownloadPlayit(playitPath string) error {
 		}
 	}
 
-	algo, expectedHex := "", ""
-	if hex, err := fetchPlayitSHA256(assetName); err == nil {
-		algo, expectedHex = "sha256", hex
-	} else {
-		logx.Warn("No se pudo obtener el checksum de Playit, se descarga sin verificar: %v", err)
-	}
-
-	if err := httpx.DownloadVerified(url, playitPath, algo, expectedHex); err != nil {
+	if err := httpx.DownloadVerified(url, playitPath, "sha256", playitSHA256[assetName]); err != nil {
 		return err
 	}
 
@@ -259,31 +260,6 @@ func (d *Downloader) DownloadPlayit(playitPath string) error {
 	}
 
 	return nil
-}
-
-func fetchPlayitSHA256(assetName string) (string, error) {
-	var release struct {
-		Assets []struct {
-			Name   string `json:"name"`
-			Digest string `json:"digest"`
-		} `json:"assets"`
-	}
-	url := fmt.Sprintf("https://api.github.com/repos/playit-cloud/playit-agent/releases/tags/%s", playitPinnedVersion)
-	if err := getJSON(url, &release); err != nil {
-		return "", err
-	}
-
-	for _, asset := range release.Assets {
-		if asset.Name != assetName {
-			continue
-		}
-		hex, ok := strings.CutPrefix(asset.Digest, "sha256:")
-		if !ok || hex == "" {
-			return "", i18n.Errorf("release %s de playit sin digest sha256 para '%s'", playitPinnedVersion, assetName)
-		}
-		return hex, nil
-	}
-	return "", i18n.Errorf("asset '%s' no encontrado en el release %s de playit", assetName, playitPinnedVersion)
 }
 
 func (d *Downloader) PromptUser(reader *bufio.Reader) *DownloadResult {

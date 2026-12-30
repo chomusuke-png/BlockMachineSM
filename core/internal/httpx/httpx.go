@@ -39,16 +39,19 @@ func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
 		return i18n.Errorf("el servidor respondió con estado %s", response.Status)
 	}
 
-	outputFile, err := os.Create(destinationPath)
+	hasher, err := newHasher(algo)
 	if err != nil {
 		return err
 	}
 
-	hasher, err := newHasher(algo)
+	// toma su nombre recien al final: si quedara a medias por un corte, la proxima
+	// vez se daria por descargado sin haberlo comprobado
+	partPath := destinationPath + ".part"
+	outputFile, err := os.Create(partPath)
 	if err != nil {
-		outputFile.Close()
 		return err
 	}
+	defer os.Remove(partPath)
 
 	progressReader := &ProgressReader{
 		Reader: response.Body,
@@ -72,21 +75,17 @@ func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
 
 	logx.Success("\nDescarga completada.")
 
-	if hasher == nil || expectedHex == "" {
-		return nil
+	if hasher != nil && expectedHex != "" {
+		got := hex.EncodeToString(hasher.Sum(nil))
+		if !strings.EqualFold(got, expectedHex) {
+			return i18n.Errorf(
+				"checksum %s no coincide (se esperaba %s, se obtuvo %s): archivo descartado, puede estar corrupto o alterado",
+				algo, expectedHex, got,
+			)
+		}
+		logx.Detail("Checksum %s verificado.", algo)
 	}
-
-	got := hex.EncodeToString(hasher.Sum(nil))
-	if !strings.EqualFold(got, expectedHex) {
-		os.Remove(destinationPath)
-		return i18n.Errorf(
-			"checksum %s no coincide (se esperaba %s, se obtuvo %s): archivo descartado, puede estar corrupto o alterado",
-			algo, expectedHex, got,
-		)
-	}
-
-	logx.Detail("Checksum %s verificado.", algo)
-	return nil
+	return os.Rename(partPath, destinationPath)
 }
 
 func newHasher(algo string) (hash.Hash, error) {

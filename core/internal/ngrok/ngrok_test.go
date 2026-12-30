@@ -1,9 +1,7 @@
 package ngrok
 
 import (
-	"archive/tar"
 	"archive/zip"
-	"compress/gzip"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -34,45 +32,6 @@ func TestExtractFirstFileFromZip(t *testing.T) {
 
 	destPath := filepath.Join(dir, "out.exe")
 	if err := extractFirstFileFromZip(zipPath, destPath); err != nil {
-		t.Fatal(err)
-	}
-
-	content, err := os.ReadFile(destPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(content) != "contenido del binario" {
-		t.Errorf("got %q", content)
-	}
-}
-
-func TestExtractFirstFileFromTarGz(t *testing.T) {
-	dir := t.TempDir()
-	tgzPath := filepath.Join(dir, "ngrok.tgz")
-
-	f, err := os.Create(tgzPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gzw := gzip.NewWriter(f)
-	tw := tar.NewWriter(gzw)
-
-	data := []byte("contenido del binario")
-	if err := tw.WriteHeader(&tar.Header{
-		Name:     "ngrok",
-		Typeflag: tar.TypeReg,
-		Size:     int64(len(data)),
-		Mode:     0755,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	tw.Write(data)
-	tw.Close()
-	gzw.Close()
-	f.Close()
-
-	destPath := filepath.Join(dir, "out")
-	if err := extractFirstFileFromTarGz(tgzPath, destPath); err != nil {
 		t.Fatal(err)
 	}
 

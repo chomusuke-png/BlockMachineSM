@@ -1,9 +1,7 @@
 package ngrok
 
 import (
-	"archive/tar"
 	"archive/zip"
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,37 +13,31 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"time"
 
 	"minecraft-manager/internal/httpx"
 	"minecraft-manager/internal/logx"
 )
 
-func assetURL() (string, error) {
-	var arch string
-	switch runtime.GOARCH {
-	case "amd64", "arm64":
-		arch = runtime.GOARCH
-	default:
-		return "", i18n.Errorf("ngrok no publica un binario para %s/%s", runtime.GOOS, runtime.GOARCH)
-	}
+const version = "3.39.17"
 
-	switch runtime.GOOS {
-	case "windows":
-		return fmt.Sprintf("https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-%s.zip", arch), nil
-	case "linux":
-		return fmt.Sprintf("https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-%s.tgz", arch), nil
-	default:
-		return "", i18n.Errorf("descarga automática de ngrok no soportada en %s", runtime.GOOS)
-	}
+// cada archivo tiene su propia direccion, que sale con su checksum en
+// https://dl.equinox.io/ngrok/ngrok-v3/stable/archive. la de la ultima version
+// no sirve: su contenido cambia y no habria contra que compararlo
+var assets = map[string]struct{ id, sha256 string }{
+	"windows-amd64": {"bUMDy4i8irm", "b0d75fede4c1fa52bfe0b258b7d86ed0a950d3579f5f4bc9d920fee7a6cb0ff7"},
+	"windows-arm64": {"aarGc7MxYgz", "9b4025569a5fb1adedbff06ff894e497672eaecbb8fd27d011db4714313c521a"},
+	"linux-amd64":   {"dmsoTrA1xUp", "a634e9521e671a84e8569d306ff173a00046d9739137859102199892793466c5"},
+	"linux-arm64":   {"77NzevSjSdE", "9434d73040cd23dfb95affd89d46cd1c3ffa074835e6e022df267cb4431cff1d"},
 }
 
 func Download(ngrokPath string) error {
-	url, err := assetURL()
-	if err != nil {
-		return err
+	platform := runtime.GOOS + "-" + runtime.GOARCH
+	asset, ok := assets[platform]
+	if !ok {
+		return i18n.Errorf("ngrok no publica un binario para %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
+	url := fmt.Sprintf("https://bin.equinox.io/a/%s/ngrok-v3-%s-%s.zip", asset.id, version, platform)
 
 	logx.Info("Descargando ngrok...")
 
@@ -63,23 +55,12 @@ func Download(ngrokPath string) error {
 	tmpFile.Close()
 	defer os.Remove(tmpPath)
 
-	if err := httpx.Download(url, tmpPath); err != nil {
+	if err := httpx.DownloadVerified(url, tmpPath, "sha256", asset.sha256); err != nil {
 		return err
 	}
 
-	if strings.HasSuffix(url, ".zip") {
-		err = extractFirstFileFromZip(tmpPath, ngrokPath)
-	} else {
-		err = extractFirstFileFromTarGz(tmpPath, ngrokPath)
-	}
-	if err != nil {
+	if err := extractFirstFileFromZip(tmpPath, ngrokPath); err != nil {
 		return i18n.Errorf("no se pudo extraer ngrok: %w", err)
-	}
-
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(ngrokPath, 0755); err != nil {
-			return i18n.Errorf("no se pudo marcar '%s' como ejecutable: %w", ngrokPath, err)
-		}
 	}
 
 	return nil
@@ -102,46 +83,22 @@ func extractFirstFileFromZip(archivePath, destPath string) error {
 	}
 	defer src.Close()
 
-	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	// recien al final toma su nombre: un corte no deja uno a medias
+	partPath := destPath + ".part"
+	_ = os.Remove(partPath)
+	dst, err := os.OpenFile(partPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0755)
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
-
+	defer os.Remove(partPath)
 	_, err = io.Copy(dst, src)
-	return err
-}
-
-func extractFirstFileFromTarGz(archivePath, destPath string) error {
-	file, err := os.Open(archivePath)
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-
-	gzReader, err := gzip.NewReader(file)
-	if err != nil {
-		return err
-	}
-	defer gzReader.Close()
-
-	tarReader := tar.NewReader(gzReader)
-	header, err := tarReader.Next()
-	if err != nil {
-		return err
-	}
-	if header.Typeflag != tar.TypeReg {
-		return i18n.Errorf("se esperaba un archivo regular en el tar, se encontró %v", header.Typeflag)
-	}
-
-	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
-	if err != nil {
-		return err
-	}
-	defer dst.Close()
-
-	_, err = io.Copy(dst, tarReader)
-	return err
+	return os.Rename(partPath, destPath)
 }
 
 type Tunnel struct {

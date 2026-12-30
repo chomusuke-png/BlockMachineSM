@@ -66,6 +66,29 @@ func TestDownloadVerifiedRejectsMismatchAndDeletesFile(t *testing.T) {
 	}
 }
 
+func TestACutDownloadLeavesNothing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.Write([]byte("a medias"))
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "out.bin")
+	if err := os.WriteFile(dest, []byte("anterior"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Download(server.URL, dest); err == nil {
+		t.Fatal("se esperaba error por la descarga cortada")
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "anterior" {
+		t.Errorf("got %q", got)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("quedaron archivos de mas: %v", entries)
+	}
+}
+
 func TestDownloadVerifiedRejectsUnsupportedAlgo(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("x"))
