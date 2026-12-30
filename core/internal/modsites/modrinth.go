@@ -67,18 +67,23 @@ func (m *Modrinth) Search(text string, target Target, page int) ([]Project, bool
 			Author      string `json:"author"`
 			Icon        string `json:"icon_url"`
 			Downloads   int64  `json:"downloads"`
+			Server      string `json:"server_side"`
 		} `json:"hits"`
 		Total int `json:"total_hits"`
 	}
 	if err := m.get("/search", query, &found); err != nil {
 		return nil, false, err
 	}
-	projects := make([]Project, len(found.Hits))
-	for i, hit := range found.Hits {
-		projects[i] = Project{
+	projects := make([]Project, 0, len(found.Hits))
+	for _, hit := range found.Hits {
+		// el filtro de la busqueda deja pasar algunos
+		if hit.Server == "unsupported" {
+			continue
+		}
+		projects = append(projects, Project{
 			ID: hit.ID, Slug: hit.Slug, Title: hit.Title, Description: hit.Description, Author: hit.Author,
 			Icon: m.icon(hit.Icon), Page: modrinthPage(hit.Slug), Downloads: hit.Downloads,
-		}
+		})
 	}
 	return projects, (page+1)*PageSize < found.Total, nil
 }
