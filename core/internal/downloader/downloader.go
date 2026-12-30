@@ -113,18 +113,26 @@ func (d *Downloader) DownloadFabric(version string, loaderVersion string) (strin
 	return loaderVersion, nil
 }
 
+func forgeInstallerURL(fullVersion string) string {
+	return fmt.Sprintf("https://maven.minecraftforge.net/net/minecraftforge/forge/%[1]s/forge-%[1]s-installer.jar", fullVersion)
+}
+
 func (d *Downloader) DownloadForge(version string, forgeVersion string) (string, []string, error) {
 	logx.Info("Buscando el instalador de Forge %s para %s...", forgeVersion, version)
 
 	fullVersion := fmt.Sprintf("%s-%s", version, forgeVersion)
-
-	downloadURL := fmt.Sprintf(
-		"https://maven.minecraftforge.net/net/minecraftforge/forge/%[1]s/forge-%[1]s-installer.jar",
-		fullVersion,
-	)
+	downloadURL := forgeInstallerURL(fullVersion)
+	sidecar, err := httpx.GetText(downloadURL + ".sha1")
+	if err != nil {
+		// varias de la 1.7.10 a la 1.9.4 repiten la version de Minecraft al final
+		repeated := fullVersion + "-" + version
+		if found, repeatedErr := httpx.GetText(forgeInstallerURL(repeated) + ".sha1"); repeatedErr == nil {
+			fullVersion, downloadURL, sidecar, err = repeated, forgeInstallerURL(repeated), found, nil
+		}
+	}
 
 	sha1Hex := ""
-	if sidecar, err := httpx.GetText(downloadURL + ".sha1"); err == nil {
+	if err == nil {
 		if fields := strings.Fields(sidecar); len(fields) > 0 {
 			sha1Hex = fields[0]
 		}
