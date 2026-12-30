@@ -16,6 +16,7 @@ import (
 	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/instance"
+	"minecraft-manager/internal/lock"
 	"minecraft-manager/internal/modpack"
 	"minecraft-manager/internal/modsites"
 	"minecraft-manager/internal/properties"
@@ -511,12 +512,41 @@ func (s *Server) installPack(dir string, pack *packInstall, report func(JobProgr
 			return site.FetchURL(file.URLs[0], file.SHA1, destination)
 		}
 	}
+	fetch = modpack.Retrying(fetch)
 	if s.packFetch != nil {
 		fetch = s.packFetch
 	}
 	return modpack.Install(dir, staged, pack.plan, fetch, func(progress modpack.Progress) {
 		report(JobProgress{Step: stepPackFiles, Read: progress.Bytes, Total: progress.TotalBytes, Done: progress.Files, Count: progress.TotalFiles})
 	})
+}
+
+// handleDiscardPack deja una instancia a medias como nueva, para crearla desde cero
+func (s *Server) handleDiscardPack(w http.ResponseWriter, r *http.Request) {
+	summary, err := s.idle(r.PathValue("name"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if summary.Meta != nil && summary.Meta.LoaderType != "" {
+		writeError(w, r, i18n.NewError(codePackInstalled, nil))
+		return
+	}
+	held, err := lock.Acquire(summary.Dir, summary.Name, lock.OwnerPanel)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	_, plan, _ := modpack.Pending(summary.Dir)
+	audited(r).about("", strings.TrimSpace(plan.Pack.Name+" "+plan.Pack.Version))
+	err = modpack.Discard(summary.Dir)
+	held.Release()
+	s.sizes.forget(summary.Name)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.view(summary, who(r), languageOf(r)))
 }
 
 func packOrigin(plan modpack.Plan) *instance.Modpack {

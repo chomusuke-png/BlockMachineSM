@@ -39,9 +39,10 @@ El modpack ya dice el tipo de servidor y las versiones, así que el paso **Servi
 - **CurseForge** necesita tu propia clave, también al subir el archivo, porque el `.zip` solo trae los números de los mods. Se pone en Ajustes, en Conexiones.
 - **Mods del cliente:** Modrinth suele decir cuáles no van en un servidor, y esos no se bajan. CurseForge no lo dice, así que el panel lo deduce de las etiquetas de cada archivo y de lo que diga Modrinth. Esos quedan instalados pero desactivados, en [Complementos](#complementos), salvo que otro mod los necesite. Puede escaparse alguno: si el servidor se cae por eso, el aviso dice cuál es.
 - **Mods bloqueados:** algunos autores de CurseForge no dejan que otros programas bajen su mod. El asistente los lista con un enlace para bajarlos, y se arrastran ahí mismo. También se pueden subir después en Complementos.
-- **Si se corta**, el asistente sigue con lo que falta, sin volver a bajar lo que ya está.
+- **Si se corta**, el asistente sigue con lo que falta, sin volver a bajar lo que ya está. También puedes descartar el modpack y elegir el servidor desde cero.
+- **Si un archivo ya no está publicado**, se instala lo demás y al final te dice cuál falta.
 
-Cada descarga se comprueba con su checksum, y el modpack no puede cambiar los archivos del panel, aceptar el EULA, abrir la consola remota ni permitir cuentas sin verificar. Los mods, eso sí, son programas que corren en tu equipo: instala solo modpacks en los que confíes. Solo se puede importar en un servidor nuevo.
+Cada descarga se comprueba con su checksum, y el modpack no puede cambiar los archivos del panel, aceptar el EULA, dar operador a nadie, abrir la consola remota ni permitir cuentas sin verificar. Los mods, eso sí, son programas que corren en tu equipo: instala solo modpacks en los que confíes. Solo se puede importar en un servidor nuevo.
 
 ## Dentro de una instancia
 

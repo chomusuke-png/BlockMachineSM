@@ -169,6 +169,7 @@ func (s *Server) routes() {
 	handle("DELETE /api/instances/{name}", on(permDelete).as("server.delete"), s.handleDeleteInstance)
 	handle("PATCH /api/instances/{name}/settings", on(permView).as("server.settings"), s.handleUpdateSettings)
 	handle("POST /api/instances/{name}/install", on(permInstall).as("server.install"), s.handleInstall)
+	handle("DELETE /api/instances/{name}/modpack", on(permInstall).as("server.modpack_discarded"), s.handleDiscardPack)
 	handle("POST /api/instances/{name}/java/repair", on(permInstall).as("server.java"), s.handleRepairJava)
 	handle("GET /api/instances/{name}/port", on(permSettings), s.handlePort)
 	handle("GET /api/instances/{name}/properties/defaults", on(permProperties), s.handlePropertiesDefaults)

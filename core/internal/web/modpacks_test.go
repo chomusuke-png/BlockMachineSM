@@ -117,6 +117,14 @@ func TestAModpackIsImported(t *testing.T) {
 		t.Errorf("got %v", defaults)
 	}
 
+	c.do("POST", "/api/instances", map[string]any{"name": "arrepentida"})
+	_, opened = c.do("POST", "/api/modpacks/modrinth/valle/open", nil)
+	_, job = c.do("POST", "/api/instances/arrepentida/install", map[string]any{"modpack": opened["id"]})
+	waitJob(t, c, job["id"].(string), "failed")
+	if status, view := c.do("DELETE", "/api/instances/arrepentida/modpack", nil); status != http.StatusOK || view["modpackPending"] != false || view["modpack"] != nil {
+		t.Errorf("got %d %v", status, view)
+	}
+
 	// sin decir el pack sigue con el que quedo, aunque el panel se haya reiniciado
 	panel.packs.clear()
 	online = true
@@ -149,6 +157,9 @@ func TestAModpackIsImported(t *testing.T) {
 	_, opened = c.do("POST", "/api/modpacks/modrinth/valle/open?version=", nil)
 	if status, body := c.do("POST", "/api/instances/mia/install", map[string]any{"modpack": opened["id"]}); errorCode(body) != codePackInstalled {
 		t.Errorf("got %d %v", status, body)
+	}
+	if _, body := c.do("DELETE", "/api/instances/mia/modpack", nil); errorCode(body) != codePackInstalled {
+		t.Errorf("got %v", body)
 	}
 	c.do("POST", "/api/instances", map[string]any{"name": "otra"})
 	if status, body := c.do("POST", "/api/instances/otra/install", map[string]any{"modpack": "nada"}); status != http.StatusNotFound || errorCode(body) != codePackExpired {

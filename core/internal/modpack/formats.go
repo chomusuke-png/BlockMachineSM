@@ -49,6 +49,7 @@ func readModrinth(index *zip.File) (Pack, error) {
 	if pack.Loader == "" || pack.MCVersion == "" {
 		return Pack{}, i18n.NewError(CodeNoLoader, nil)
 	}
+	pack.LoaderVersion = loaderVersion(pack.LoaderVersion, pack.MCVersion)
 	for _, each := range body.Files {
 		file := File{Path: each.Path, Size: each.Size, SHA1: each.Hashes.SHA1, SHA512: each.Hashes.SHA512, UnknownSide: each.Env == nil}
 		if each.Env != nil {
@@ -124,7 +125,7 @@ func readCurseForge(manifest *zip.File, sites Sites) (Pack, error) {
 			continue
 		}
 		pack.Loader, pack.LoaderVersion, _ = strings.Cut(loader.ID, "-")
-		pack.LoaderVersion = strings.TrimSuffix(pack.LoaderVersion, "-"+pack.MCVersion)
+		pack.LoaderVersion = loaderVersion(pack.LoaderVersion, pack.MCVersion)
 	}
 	if !slices.Contains([]string{"forge", "neoforge", "fabric", "quilt"}, pack.Loader) || pack.LoaderVersion == "" || pack.MCVersion == "" {
 		return Pack{}, i18n.NewError(CodeNoLoader, nil)

@@ -721,6 +721,7 @@ export const api = {
     request<void>('DELETE', `/api/instances/${encode(name)}`, { confirm }),
   updateSettings: (name: string, settings: { ramGB?: number; tunnel?: string; domain?: string; tunnelAddress?: string; openPort?: boolean; port?: number }) =>
     request<Instance>('PATCH', `/api/instances/${encode(name)}/settings`, settings),
+  discardPack: (name: string) => request<Instance>('DELETE', `/api/instances/${encode(name)}/modpack`),
   searchPacks: (source: PackSource, text: string, page: number) =>
     request<{ hits: PackHit[]; more: boolean; curseforge?: PluginResults['curseforge'] }>('GET', `/api/modpacks/search?${new URLSearchParams({ source, q: text, page: String(page) })}`),
   packVersions: (source: PackSource, id: string) => request<{ versions: PackVersion[]; more: boolean }>('GET', `/api/modpacks/${source}/${encode(id)}/versions`),

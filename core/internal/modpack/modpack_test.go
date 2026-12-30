@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
+	"minecraft-manager/internal/httpx"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/mods"
 )
@@ -106,6 +108,9 @@ func TestAModrinthPackIsInstalled(t *testing.T) {
 		"overrides/config/sub/b.toml":     "b",
 		"overrides/server.properties":     "motd=Hola\n",
 		"overrides/eula.txt":              "eula=true",
+		"overrides/ops.json":              "[]",
+		"server-overrides/White-List.txt": "x",
+		"overrides/cache/local_./a.bin":   "x",
 		"overrides/instance.json":         "{}",
 		"overrides/SERVER.JAR":            "malo",
 		"overrides/resourcepacks/r.zip":   "x",
@@ -173,7 +178,7 @@ func TestAModrinthPackIsInstalled(t *testing.T) {
 			t.Errorf("%s: got %q %v", name, data, err)
 		}
 	}
-	for _, name := range []string{"server.properties", "eula.txt", "instance.json", "server.jar", "options.txt", "resourcepacks", "shaderpacks", "cosa.txt", "mods/cliente.jar", "mods/opcional.jar"} {
+	for _, name := range []string{"server.properties", "eula.txt", "ops.json", "White-List.txt", "cache", "instance.json", "server.jar", "options.txt", "resourcepacks", "shaderpacks", "cosa.txt", "mods/cliente.jar", "mods/opcional.jar"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			t.Errorf("%s no deberia estar", name)
 		}
@@ -192,6 +197,69 @@ func TestAModrinthPackIsInstalled(t *testing.T) {
 	}
 	if _, _, pending := Pending(dir); pending {
 		t.Error("deberia haberse borrado")
+	}
+}
+
+func TestAFileThatIsGoneDoesNotStopTheRest(t *testing.T) {
+	path := zipOf(t, map[string]string{"modrinth.index.json": index(entry("mods/uno.jar", "uno", "required"), entry("mods/borrado.jar", "x", "required"))})
+	pack, err := Read(path, Sites{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retryDelay = 0
+	tries := map[string]int{}
+	var mu sync.Mutex
+	fetch := Retrying(func(file File, destination string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		tries[file.Name()]++
+		if file.Name() == "borrado.jar" {
+			return httpx.ErrNotFound
+		}
+		if tries[file.Name()] < 3 {
+			return errors.New("se corto")
+		}
+		return os.WriteFile(destination, []byte("uno"), 0644)
+	})
+	missing, err := Install(t.TempDir(), Staged{filepath.Dir(path)}, Plan{Pack: pack}, fetch, func(Progress) {})
+	if err != nil || len(missing) != 1 || missing[0].Name() != "borrado.jar" {
+		t.Errorf("got %v %v", missing, err)
+	}
+	if tries["uno.jar"] != 3 || tries["borrado.jar"] != 1 {
+		t.Errorf("got %v", tries)
+	}
+}
+
+func TestDiscardingRemovesOnlyWhatThePackLeft(t *testing.T) {
+	path := zipOf(t, map[string]string{
+		"modrinth.index.json":    index(entry("mods/uno.jar", "uno", "required"), entry("mods/dos.jar", "dos", "required")),
+		"overrides/config/sub/a": "a", "overrides/server-icon.png": "x", "overrides/instance.json": "{}",
+	})
+	pack, err := Read(path, Sites{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := (Staged{filepath.Dir(path)}).Keep(dir, Plan{Pack: pack}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"mods/uno.jar.disabled", "mods/mio.jar", "config/sub/a", "server-icon.png", "instance.json"} {
+		target := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(target), 0755)
+		os.WriteFile(target, []byte("x"), 0644)
+	}
+	if err := Discard(dir); err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	filepath.WalkDir(dir, func(name string, entry os.DirEntry, _ error) error {
+		if !entry.IsDir() || entry.Name() == "config" {
+			left = append(left, entry.Name())
+		}
+		return nil
+	})
+	if got := strings.Join(left, " "); got != "instance.json mio.jar server-icon.png" {
+		t.Errorf("got %s", got)
 	}
 }
 
@@ -239,27 +307,28 @@ func TestAPlanChangedLaterCannotDownloadFromElsewhere(t *testing.T) {
 func TestACurseForgePackIsInstalled(t *testing.T) {
 	path := zipOf(t, map[string]string{
 		"manifest.json": `{"manifestType":"minecraftModpack","name":"Reinos","version":"3.1","overrides":"extra",
-			"minecraft":{"version":"1.20.1","modLoaders":[{"id":"forge-47.2.0","primary":true}]},
-			"files":[{"projectID":1,"fileID":11,"required":true},{"projectID":2,"fileID":22,"required":true},{"projectID":3,"fileID":33,"required":false},{"projectID":4,"fileID":44,"required":true}]}`,
+			"minecraft":{"version":"1.20.1","modLoaders":[{"id":"forge-1.20.1-47.2.0","primary":true}]},
+			"files":[{"projectID":1,"fileID":11,"required":true},{"projectID":2,"fileID":22,"required":true},{"projectID":3,"fileID":33,"required":false},{"projectID":4,"fileID":44,"required":true},{"projectID":5,"fileID":55,"required":true}]}`,
 		"extra/config/a.toml": "a",
 	})
 	if _, err := Read(path, Sites{CurseForge: func([]int) (map[int]File, error) { return nil, i18n.NewError("sin.clave", nil) }}); code(err) != "sin.clave" {
 		t.Fatalf("got %v", err)
 	}
 	pack, err := Read(path, Sites{CurseForge: func(ids []int) (map[int]File, error) {
-		if !slices.Equal(ids, []int{11, 22, 33, 44}) {
+		if !slices.Equal(ids, []int{11, 22, 33, 44, 55}) {
 			t.Errorf("got %v", ids)
 		}
 		return map[int]File{
 			11: {Path: "mods/uno.jar", URLs: []string{"x"}, SHA1: sum1("uno"), Project: "1", Version: "11", UnknownSide: true},
 			22: {Path: "mods/bloqueado.jar", SHA1: sum1("bloqueado"), Manual: true, Title: "Bloqueado", Project: "2", Version: "22"},
+			55: {Path: "mods/visual.jar", SHA1: sum1("visual"), Manual: true, ClientOnly: true, Guessed: true},
 			33: {Path: "mods/opcional.jar", URLs: []string{"x"}, SHA1: sum1("opcional")},
 		}, nil
 	}, NotForServers: func([]string) (map[string]bool, error) { return nil, errors.New("sin internet") }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pack.Loader != "forge" || pack.LoaderVersion != "47.2.0" || pack.MCVersion != "1.20.1" || len(pack.Files) != 4 || !pack.Files[2].Optional || !pack.Files[3].Manual {
+	if pack.Loader != "forge" || pack.LoaderVersion != "47.2.0" || pack.MCVersion != "1.20.1" || len(pack.Files) != 5 || !pack.Files[2].Optional || !pack.Files[3].Manual {
 		t.Fatalf("got %+v", pack)
 	}
 

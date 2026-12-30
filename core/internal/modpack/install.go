@@ -7,14 +7,18 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"hash"
 	"io"
+	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/httpx"
@@ -62,6 +66,55 @@ func Pending(instanceDir string) (Staged, Plan, bool) {
 
 func ClearPending(instanceDir string) error {
 	return os.RemoveAll(filepath.Join(instanceDir, pendingFolder))
+}
+
+// Discard saca lo que el pack a medias alcanzo a dejar, y nada mas: puede haber
+// archivos que se subieron aparte
+func Discard(instanceDir string) error {
+	staged, plan, pending := Pending(instanceDir)
+	if !pending {
+		return ClearPending(instanceDir)
+	}
+	names := []string{}
+	for _, file := range plan.Pack.Files {
+		names = append(names, file.Path, file.Path+mods.DisabledSuffix)
+	}
+	if archive, err := zip.OpenReader(staged.PackPath()); err == nil {
+		overrides, err := plan.Pack.overrides(archive)
+		archive.Close()
+		if err != nil {
+			return err
+		}
+		for _, each := range overrides {
+			// el icono pudo elegirse en el asistente
+			if each.to != "server-icon.png" {
+				names = append(names, each.to)
+			}
+		}
+	}
+	root, err := os.OpenRoot(instanceDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	folders := map[string]bool{}
+	for _, name := range names {
+		if reserved(name) {
+			continue
+		}
+		if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for folder := path.Dir(name); folder != "."; folder = path.Dir(folder) {
+			folders[folder] = true
+		}
+	}
+	deepest := slices.SortedFunc(maps.Keys(folders), func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	for _, folder := range deepest {
+		// si no esta vacia falla, y se queda
+		_ = root.Remove(folder)
+	}
+	return ClearPending(instanceDir)
 }
 
 // Keep copia lo preparado a la instancia. el plan va al final: sin el, lo
@@ -133,19 +186,40 @@ func FetchModrinth(file File, destination string) error {
 		algo, sum = "sha1", file.SHA1
 	}
 	err := error(i18n.NewError(CodeUnsafe, i18n.Params{"file": file.Path}))
+	tried := 0
 	for _, address := range file.URLs {
 		if sum == "" || !allowedURL(address) {
 			continue
 		}
-		if err = httpx.DownloadLimited(address, destination, algo, sum, mods.MaxUploadBytes); err == nil {
+		failure := httpx.DownloadLimited(address, destination, algo, sum, mods.MaxUploadBytes)
+		if failure == nil {
 			return nil
 		}
+		// solo se da por borrado si no esta en ninguna
+		if tried == 0 || errors.Is(err, httpx.ErrNotFound) {
+			err = failure
+		}
+		tried++
 	}
 	return err
 }
 
+var retryDelay = time.Second
+
+// Retrying vuelve a intentar: entre cientos de descargas es normal que falle alguna
+func Retrying(fetch Fetch) Fetch {
+	return func(file File, destination string) error {
+		err := fetch(file, destination)
+		for attempt := 1; attempt < 3 && err != nil && !errors.Is(err, httpx.ErrNotFound); attempt++ {
+			time.Sleep(time.Duration(attempt) * retryDelay)
+			err = fetch(file, destination)
+		}
+		return err
+	}
+}
+
 // Install deja en dir los mods y la configuracion del pack. devuelve los que
-// faltan porque hay que bajarlos a mano. repetirlo no vuelve a bajar lo que ya
+// faltan: hay que bajarlos a mano, o ya no estan publicados. repetirlo no vuelve a bajar lo que ya
 // esta
 func Install(dir string, staged Staged, plan Plan, fetch Fetch, report func(Progress)) (missing []File, err error) {
 	pack := plan.Pack
@@ -217,7 +291,7 @@ func place(dir string, staged Staged, pending []File, fetch Fetch, report func(P
 				switch {
 				case failure != nil && err == nil:
 					err = i18n.Wrap(failure, CodeDownload, i18n.Params{"file": file.Name(), "error": failure})
-				case absent:
+				case absent && !file.ClientOnly:
 					missing = append(missing, file)
 				}
 				progress.Files++
@@ -247,7 +321,11 @@ func placeOne(dir string, staged Staged, file File, fetch Fetch) (absent bool, e
 		return false, err
 	}
 	if !file.Manual {
-		return false, fetch(file, target)
+		err := fetch(file, target)
+		if errors.Is(err, httpx.ErrNotFound) {
+			return true, nil
+		}
+		return false, err
 	}
 	if !staged.HasManual(file) {
 		return true, nil

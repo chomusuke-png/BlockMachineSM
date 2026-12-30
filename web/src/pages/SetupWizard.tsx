@@ -223,6 +223,27 @@ export function SetupWizard() {
     setPack((current) => current && { ...current, preview })
   }
 
+  async function discardPack() {
+    if (!instance || !window.confirm(t('modpack.confirmDiscard', { name: instance.modpack?.name }))) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const fresh = await api.discardPack(instance.name)
+      const defaults = await api.propertiesDefaults(instance.name)
+      setInstance(fresh)
+      setWorld(defaults)
+      setPack(null)
+      setFromPack(false)
+      setSteps(stepsFor(fresh, false))
+      setStepIndex(0)
+      setReached(0)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   function next(event: FormEvent) {
     event.preventDefault()
     if (!isLast) {
@@ -429,9 +450,12 @@ export function SetupWizard() {
               <PackReview pack={pack.preview} optional={optional} onOptional={setOptional} onChange={updatePack} />
             )}
             {step === 'review' && instance?.modpackPending && (
-              <p className="alert alert-info" style={{ margin: 0 }}>
-                {t('modpack.resume', { name: instance.modpack?.name })}
-              </p>
+              <div className="alert alert-info" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span>{t('modpack.resume', { name: instance.modpack?.name })}</span>
+                <button type="button" className="btn btn-small" style={{ alignSelf: 'flex-start' }} disabled={submitting} onClick={() => void discardPack()}>
+                  {t('modpack.discard')}
+                </button>
+              </div>
             )}
             {step === 'review' && !instance?.eulaAccepted && (
               <label className="check">

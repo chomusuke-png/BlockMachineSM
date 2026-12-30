@@ -137,7 +137,7 @@
     "modpack.curseforge_key": "Los modpacks de CurseForge necesitan una clave propia, también al subir el archivo. Se configura en Ajustes, en Conexiones.",
     "modpack.expired": "El modpack que elegiste ya no está preparado. Vuelve a elegirlo.",
     "modpack.already_installed": "Este servidor ya está instalado. Un modpack solo se puede importar en uno nuevo.",
-    "modpack.missing_files": "Faltan mods que hay que bajar a mano: {files}. Súbelos en Complementos antes de iniciar el servidor.",
+    "modpack.missing_files": "Estos archivos del modpack no se pudieron bajar, porque su autor no lo permite o ya no están publicados: {files}. Consíguelos y súbelos en Complementos antes de iniciar el servidor.",
     "modpack.external": "El autor de este modpack no permite descargarlo desde otros programas. Bájalo de su página y sube el archivo.",
     "plugin.install_failed": "No se pudo instalar el plugin: {error}",
     "addon.name_invalid": "Nombre de archivo inválido: {name}. Tiene que ser un .jar.",

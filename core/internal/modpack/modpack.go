@@ -149,6 +149,12 @@ func Read(archivePath string, sites Sites) (Pack, error) {
 	return pack, nil
 }
 
+// loaderVersion la deja sola: algunos packs le repiten la de Minecraft, como en
+// "1.7.10-10.13.4.1614-1.7.10"
+func loaderVersion(version, mcVersion string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(version, mcVersion+"-"), "-"+mcVersion)
+}
+
 // check deja las rutas limpias y saca lo que no se usa en un servidor
 func (p *Pack) check() error {
 	seen := map[string]bool{}
@@ -248,11 +254,14 @@ func clean(name string) (string, error) {
 }
 
 // reserved es lo que maneja el panel o el instalador: que un pack lo traiga no
-// puede cambiar como arranca el servidor ni aceptar el EULA por nadie
+// puede cambiar como arranca el servidor, aceptar el EULA por nadie ni decidir quien
+// entra y quien manda. las listas .txt son las de antes de la 1.7.6, y el servidor
+// todavia las convierte
 func reserved(name string) bool {
 	name = strings.ToLower(name)
 	switch name {
-	case "instance.json", "instance.lock", "server.jar", "server.properties", "eula.txt":
+	case "instance.json", "instance.lock", "server.jar", "server.properties", "eula.txt",
+		"ops.json", "ops.txt", "whitelist.json", "white-list.txt":
 		return true
 	}
 	return strings.HasPrefix(name, "msm_") || strings.HasPrefix(name, ".msm")
@@ -277,9 +286,15 @@ func (p Pack) overrides(archive *zip.ReadCloser) ([]override, error) {
 			if !ok || inside == "" || strings.HasSuffix(inside, "/") || !file.Mode().IsRegular() {
 				continue
 			}
+			inside = path.Clean(inside)
+			if path.IsAbs(inside) || inside == ".." || strings.HasPrefix(inside, "../") {
+				return nil, i18n.NewError(CodeUnsafe, i18n.Params{"file": file.Name})
+			}
 			to, err := clean(inside)
 			if err != nil {
-				return nil, err
+				// un nombre que Windows no admite, casi siempre de un cache que quedo
+				// de mas: no vale rechazar por eso todo el pack
+				continue
 			}
 			if folder != serverOverrides && clientFolder(to) {
 				continue
