@@ -26,7 +26,10 @@ func Read(serverDir string) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(data), nil
+}
 
+func Parse(data []byte) []Entry {
 	var entries []Entry
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimRight(line, "\r")
@@ -40,7 +43,7 @@ func Read(serverDir string) ([]Entry, error) {
 		}
 		entries = append(entries, Entry{Key: strings.TrimSpace(key), Value: value})
 	}
-	return entries, nil
+	return entries
 }
 
 func Value(serverDir, key string) (string, bool) {

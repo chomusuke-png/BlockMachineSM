@@ -34,6 +34,9 @@ type JobProgress struct {
 	File  string `json:"file"`
 	Read  int64  `json:"read"`
 	Total int64  `json:"total"`
+	// cuantos van, en lo que son muchos archivos a la vez
+	Done  int `json:"done,omitempty"`
+	Count int `json:"count,omitempty"`
 }
 
 // reportEvery limita cuantos avisos de progreso salen por segundo hacia el
@@ -78,7 +81,7 @@ func (j *jobs) start(instance, kind, language string, work func(report func(JobP
 	var lastReport time.Time
 	report := func(progress JobProgress) {
 		j.mu.Lock()
-		complete := progress.Total > 0 && progress.Read >= progress.Total
+		complete := progress.Total > 0 && progress.Read >= progress.Total && progress.Done == progress.Count
 		sameStep := job.Progress != nil && job.Progress.Step == progress.Step
 		if !complete && sameStep && time.Since(lastReport) < reportEvery {
 			j.mu.Unlock()

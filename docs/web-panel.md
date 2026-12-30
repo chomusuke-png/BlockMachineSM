@@ -30,6 +30,19 @@ La página principal muestra todas las instancias con su estado, y los totales d
 
 **Nueva instancia** es un asistente de cuatro pasos: instancia, servidor, mundo y revisar. Al confirmar instala el servidor, genera `server.properties` y acepta el EULA. Propone un puerto libre, avisa si eliges uno que ya usa otro servidor u otro programa del equipo, y tiene un dado que pone uno libre al azar. También deja poner una semilla, y el icono y el mensaje con el mismo editor de Ajustes. Si cierras la página a la mitad, la instalación sigue, y el asistente retoma desde lo que falte.
 
+### Desde un modpack
+
+En el primer paso del asistente, elige **Desde un modpack**. Puedes buscarlo en Modrinth o en CurseForge, o subir el archivo: un `.mrpack` o el `.zip` que da CurseForge para el modpack. El `.zip` de "server files" no sirve.
+
+El modpack ya dice el tipo de servidor y las versiones, así que el paso **Servidor** no aparece. El nombre se completa solo, y si el modpack trae su `server.properties`, el paso **Mundo** también. Antes de instalar se ve cuántos archivos van, cuántos son solo del cliente y cuánto se descarga.
+
+- **CurseForge** necesita tu propia clave, también al subir el archivo, porque el `.zip` solo trae los números de los mods. Se pone en Ajustes, en Conexiones.
+- **Mods del cliente:** Modrinth suele decir cuáles no van en un servidor, y esos no se bajan. CurseForge no lo dice, así que el panel lo deduce de las etiquetas de cada archivo y de lo que diga Modrinth. Esos quedan instalados pero desactivados, en [Complementos](#complementos), salvo que otro mod los necesite. Puede escaparse alguno: si el servidor se cae por eso, el aviso dice cuál es.
+- **Mods bloqueados:** algunos autores de CurseForge no dejan que otros programas bajen su mod. El asistente los lista con un enlace para bajarlos, y se arrastran ahí mismo. También se pueden subir después en Complementos.
+- **Si se corta**, el asistente sigue con lo que falta, sin volver a bajar lo que ya está.
+
+Cada descarga se comprueba con su checksum, y el modpack no puede cambiar los archivos del panel, aceptar el EULA, abrir la consola remota ni permitir cuentas sin verificar. Los mods, eso sí, son programas que corren en tu equipo: instala solo modpacks en los que confíes. Solo se puede importar en un servidor nuevo.
+
 ## Dentro de una instancia
 
 - **Consola**: la salida en vivo y un campo para mandar comandos. Si falta algo para arrancar, aparece arriba con el botón que lo resuelve. Al costado están el consumo, los datos del mundo y la conexión. Los del mundo son los días que lleva, el tiempo que estuvo corriendo, la dificultad y la semilla, y salen de lo último que guardó el servidor, así que pueden ir unos minutos atrasados.

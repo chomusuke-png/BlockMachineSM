@@ -23,10 +23,16 @@ export function JobBanner({ job }: { job: Job }) {
   const progress = job.progress
   const percent = progress && progress.total > 0 ? Math.min(100, (progress.read / progress.total) * 100) : null
 
+  function title() {
+    if (job.kind !== 'install' || !progress || progress.file) return labels[job.kind]
+    if (progress.step !== 'modpack') return t('install.backingUp')
+    return progress.count ? t('modpack.downloading', { done: progress.done ?? 0, count: progress.count }) : t('modpack.preparing')
+  }
+
   return (
     <div className="alert alert-info" role="status" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* al instalar, lo que avanza sin ser una descarga es la copia de antes */}
-      <span>{job.kind === 'install' && progress && !progress.file ? t('install.backingUp') : labels[job.kind]}</span>
+      <span>{title()}</span>
       {progress && (progress.file || progress.total > 0) && (
         <>
           <span className="small">

@@ -10,6 +10,7 @@ import (
 	"minecraft-manager/internal/cloudflare"
 	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
+	"minecraft-manager/internal/modpack"
 	"minecraft-manager/internal/playitapi"
 	"minecraft-manager/internal/schedule"
 	"minecraft-manager/internal/supervisor"
@@ -93,6 +94,8 @@ var webCodes = []string{
 	codeIntegrationNotFound, codeIntegrationMissing, codeIntegrationOff, codeIntegrationNoPage, codePlayerNoHead, codePlayerNoStats, codePlayerInvalid, codePlayerActionInvalid, codePlayerReasonInvalid,
 	codeModsUnsupported, codeModSearchFailed, codeModNoVersion, codeModInstalled, codeModExternal, codeModDependency,
 	codeModInstallFailed, codeModStopFirst, codeModClientOnly, codeModTooMany,
+	modpack.CodeNotAPack, modpack.CodeUnsafe, modpack.CodeNoLoader, modpack.CodeTooLarge, modpack.CodeDownload, modpack.CodeNotExpected, modpack.CodeFailed, modpack.CodeNoSpace,
+	codePackSearchFailed, codePackOpenFailed, codePackKey, codePackExpired, codePackInstalled, codePackMissing, codePackExternal,
 }
 
 type apiError struct {
@@ -164,6 +167,13 @@ var statusFor = map[string]int{
 	codeCloudflareMissing:            http.StatusConflict,
 	cloudflare.CodeFailed:            http.StatusBadGateway,
 	codeModSearchFailed:              http.StatusBadGateway,
+	codePackSearchFailed:             http.StatusBadGateway,
+	codePackOpenFailed:               http.StatusBadGateway,
+	codePackKey:                      http.StatusConflict,
+	codePackExpired:                  http.StatusNotFound,
+	codePackInstalled:                http.StatusConflict,
+	modpack.CodeNoSpace:              http.StatusInsufficientStorage,
+	modpack.CodeTooLarge:             http.StatusRequestEntityTooLarge,
 	playitapi.CodeFailed:             http.StatusBadGateway,
 	playitapi.CodeUnlinked:           http.StatusConflict,
 	playitapi.CodeWebOnly:            http.StatusConflict,

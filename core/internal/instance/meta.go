@@ -21,6 +21,17 @@ type InstanceMeta struct {
 	TunnelAddress  string   `json:"tunnel_address,omitempty"`
 	PlayitTunnel   string   `json:"playit_tunnel,omitempty"`
 	OpenPort       bool     `json:"open_port,omitempty"`
+	Modpack        *Modpack `json:"modpack,omitempty"`
+}
+
+// Modpack es del que salio la instancia
+type Modpack struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+	Page    string `json:"page,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Project string `json:"project,omitempty"`
+	File    string `json:"file,omitempty"`
 }
 
 func SaveMeta(instanceDir string, meta InstanceMeta) error {

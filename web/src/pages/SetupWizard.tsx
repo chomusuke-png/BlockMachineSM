@@ -1,9 +1,11 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ApiError, api, type Instance, type Job, type PropertiesForm } from '../api'
+import { ApiError, api, type Instance, type Job, type Pack, type PropertiesForm } from '../api'
 import { DomainGuide, OpenPortCheck } from '../components/DomainPanel'
 import { JobBanner } from '../components/JobBanner'
+import { type ChosenPack, ModpackPicker, PackReview, packName } from '../components/ModpackPicker'
+import { PixelIcon } from '../components/PixelIcon'
 import { PlayitTunnel } from '../components/PlayitTunnel'
 import { BannerEditor, type NewIcon } from '../components/ServerBanner'
 import { RamHint } from '../components/RamHint'
@@ -23,10 +25,14 @@ type Phase = 'loading' | 'form' | 'installing' | 'done'
 const namePattern = /^[^\s/\\:]+$/
 const domainPattern = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/i
 
-function stepsFor(instance: Instance | null): Step[] {
-  if (!instance) return ['instance', 'server', 'world', 'review']
+// lo minimo para que un modpack arranque sin quedarse sin memoria
+const packRam = 6
+
+// el modpack ya dice que servidor es
+function stepsFor(instance: Instance | null, fromPack: boolean): Step[] {
+  if (!instance) return fromPack ? ['instance', 'world', 'review'] : ['instance', 'server', 'world', 'review']
   const steps: Step[] = []
-  if (!instance.installed) steps.push('server')
+  if (!instance.installed && !fromPack && !instance.modpackPending) steps.push('server')
   if (!instance.propertiesReady) steps.push('world')
   steps.push('review')
   return steps
@@ -38,7 +44,7 @@ export function SetupWizard() {
   const { name: resumeName } = useParams()
 
   const [instance, setInstance] = useState<Instance | null>(null)
-  const [baseSteps, setSteps] = useState<Step[]>(stepsFor(null))
+  const [baseSteps, setSteps] = useState<Step[]>(stepsFor(null, false))
   const [stepIndex, setStepIndex] = useState(0)
   const [reached, setReached] = useState(0)
   const [phase, setPhase] = useState<Phase>(resumeName ? 'loading' : 'form')
@@ -61,6 +67,10 @@ export function SetupWizard() {
   const [icon, setIcon] = useState<NewIcon | null | undefined>()
   const [worldTypes, setWorldTypes] = useState<string[]>([])
   const [eula, setEula] = useState(false)
+  const [fromPack, setFromPack] = useState(false)
+  const [pack, setPack] = useState<ChosenPack | null>(null)
+  const [optional, setOptional] = useState(true)
+  const plainWorld = useRef<PropertiesForm | null>(null)
 
   // la instancia que se creo aca: al pasar su nombre a la URL no se vuelve a cargar
   const createdHere = useRef<string | null>(null)
@@ -75,7 +85,10 @@ export function SetupWizard() {
 
   useEffect(() => {
     if (!resumeName) {
-      api.newPropertiesDefaults().then(setWorld, setError)
+      api.newPropertiesDefaults().then((defaults) => {
+        plainWorld.current = defaults
+        setWorld(defaults)
+      }, setError)
       return
     }
     if (createdHere.current === resumeName) return
@@ -85,7 +98,7 @@ export function SetupWizard() {
         if (cancelled) return
         setInstance(found)
         setWorld(defaults)
-        setSteps(stepsFor(found))
+        setSteps(stepsFor(found, false))
         setStepIndex(0)
         setReached(0)
         if (found.job?.state === 'running' && found.job.kind === 'install') {
@@ -114,7 +127,7 @@ export function SetupWizard() {
       return
     }
     if (finished.error) setError(new ApiError(0, finished.error))
-    const remaining = stepsFor(fresh)
+    const remaining = stepsFor(fresh, pack !== null)
     setSteps(remaining)
     setStepIndex(0)
     setReached(0)
@@ -168,6 +181,7 @@ export function SetupWizard() {
 
   function validate(step: Step): string {
     if (step === 'instance') {
+      if (fromPack && !pack) return t('modpack.required')
       if (!name.trim()) return t('setup.nameRequired')
       if (!namePattern.test(name.trim())) return t('create.nameHint')
     }
@@ -180,6 +194,33 @@ export function SetupWizard() {
     }
     if (step === 'review' && !eula && !instance?.eulaAccepted) return t('setup.eulaRequired')
     return ''
+  }
+
+  function chooseOrigin(next: boolean) {
+    if (next === fromPack) return
+    setFromPack(next)
+    setSteps(stepsFor(null, next))
+    setReached(0)
+    choosePack(null)
+  }
+
+  function choosePack(chosen: ChosenPack | null) {
+    setPack(chosen)
+    setInvalid('')
+    if (plainWorld.current) setWorld({ ...plainWorld.current, ...chosen?.preview.properties })
+    // al cambiar de version se deja lo que ya se escribio
+    if (chosen && !pack) {
+      setName(packName(chosen.preview.name))
+      setRam((current) => current || packRam)
+    }
+    if (!chosen) {
+      setName('')
+      setRam(0)
+    }
+  }
+
+  function updatePack(preview: Pack) {
+    setPack((current) => current && { ...current, preview })
   }
 
   function next(event: FormEvent) {
@@ -239,6 +280,8 @@ export function SetupWizard() {
       if (!current.installed) {
         const started = await api.install(current.name, {
           ...server.choice,
+          modpack: current.modpackPending ? undefined : pack?.preview.id,
+          modpackOptional: optional,
           properties: current.propertiesReady ? undefined : properties,
           acceptEula: true,
         })
@@ -258,9 +301,10 @@ export function SetupWizard() {
       if (err instanceof ApiError && err.code.startsWith('settings.domain') && !current) setStepIndex(steps.indexOf('domain'))
       if (current && !instance) {
         // la instancia se creo pero lo demas fallo: ya no hay que crearla de nuevo
-        setSteps(stepsFor(current))
-        setStepIndex(Math.max(0, stepsFor(current).length - 1))
-        setReached(Math.max(0, stepsFor(current).length - 1))
+        const remaining = stepsFor(current, pack !== null)
+        setSteps(remaining)
+        setStepIndex(Math.max(0, remaining.length - 1))
+        setReached(Math.max(0, remaining.length - 1))
         followURL(current.name)
       }
     } finally {
@@ -302,6 +346,22 @@ export function SetupWizard() {
             <ErrorAlert error={error ?? server.error} />
 
             {step === 'instance' && (
+              <div className="origin-cards" role="radiogroup" aria-label={t('modpack.origin')}>
+                {[false, true].map((packs) => (
+                  <button key={String(packs)} type="button" role="radio" aria-checked={fromPack === packs} className="slot loader-card" onClick={() => chooseOrigin(packs)}>
+                    <span className="shadow origin-title">
+                      <PixelIcon name={packs ? 'puzzle' : 'server'} />
+                      {t(packs ? 'modpack.fromPack' : 'modpack.fromZero')}
+                    </span>
+                    <span className="muted small">{t(packs ? 'modpack.fromPackHint' : 'modpack.fromZeroHint')}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {step === 'instance' && fromPack && <ModpackPicker chosen={pack} onChoose={choosePack} />}
+
+            {step === 'instance' && (!fromPack || pack) && (
               <div className="grid-2">
                 <div className="form-row">
                   <label htmlFor="new-name">{t('create.name')}</label>
@@ -333,7 +393,7 @@ export function SetupWizard() {
               </div>
             )}
 
-            {step === 'instance' && tunnel === 'playit' && playitLinked && (
+            {step === 'instance' && (!fromPack || pack) && tunnel === 'playit' && playitLinked && (
               <label className="check">
                 <input type="checkbox" checked={createTunnel} onChange={(e) => setCreateTunnel(e.target.checked)} />
                 {t('create.playitTunnel')}
@@ -350,7 +410,7 @@ export function SetupWizard() {
                     name={instance?.name ?? name.trim()}
                     icon={icon === undefined ? instance?.icon && api.iconURL(instance.name, instance.icon) : icon?.src}
                     motd={world.motd}
-                    freeColors={(instance?.installed ? instance.loaderType : server.loader) === 'paper'}
+                    freeColors={!fromPack && (instance?.installed ? instance.loaderType : server.loader) === 'paper'}
                     onIcon={setIcon}
                     onMotd={setMotd}
                   />
@@ -365,6 +425,14 @@ export function SetupWizard() {
             {step === 'domain' && world && <DomainStep domain={domain} port={world.port} openPort={openPort} onChange={setDomain} onOpenPort={setOpenPort} />}
 
             {step === 'review' && <Review domain={domain} instance={instance} name={name} ram={ram} tunnel={tunnel} steps={steps} server={server.choice} effectiveMc={server.effectiveMc} world={world} />}
+            {step === 'review' && pack && !instance?.modpackPending && !instance?.installed && (
+              <PackReview pack={pack.preview} optional={optional} onOptional={setOptional} onChange={updatePack} />
+            )}
+            {step === 'review' && instance?.modpackPending && (
+              <p className="alert alert-info" style={{ margin: 0 }}>
+                {t('modpack.resume', { name: instance.modpack?.name })}
+              </p>
+            )}
             {step === 'review' && !instance?.eulaAccepted && (
               <label className="check">
                 <input type="checkbox" checked={eula} onChange={(e) => setEula(e.target.checked)} />
@@ -414,7 +482,7 @@ export function SetupWizard() {
         </div>
       )}
 
-      {phase === 'done' && instance && <Done instance={instance} tunnel={createdHere.current === instance.name && instance.tunnel === 'playit' && playitLinked && createTunnel} />}
+      {phase === 'done' && instance && <Done instance={instance} warning={job?.warning?.message} tunnel={createdHere.current === instance.name && instance.tunnel === 'playit' && playitLinked && createTunnel} />}
     </>
   )
 }
@@ -530,7 +598,7 @@ function Review({
   )
 }
 
-function Done({ instance, tunnel }: { instance: Instance; tunnel: boolean }) {
+function Done({ instance, tunnel, warning }: { instance: Instance; tunnel: boolean; warning?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [error, setError] = useState<unknown>(null)
@@ -557,6 +625,11 @@ function Done({ instance, tunnel }: { instance: Instance; tunnel: boolean }) {
         <p className="muted" style={{ margin: 0 }}>
           {t('setup.doneText', { name: instance.name })}
         </p>
+        {warning && (
+          <p className="alert alert-warn" role="alert" style={{ margin: 0 }}>
+            {warning}
+          </p>
+        )}
         {tunnel && <PlayitTunnel instance={instance} create />}
         <ErrorAlert error={error} />
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

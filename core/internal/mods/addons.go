@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -173,6 +174,40 @@ func EnableNeeded(serverDir string, kind Kind, names []string) error {
 		}
 		if err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// EnableRequired activa los de names que otro mod activo necesita, y despues los
+// que necesiten esos
+func EnableRequired(serverDir string, names []string) error {
+	pending := map[string]jarInfo{}
+	for _, name := range names {
+		if path, enabled, err := locate(serverDir, KindMods, name); err == nil && !enabled {
+			pending[name] = readJarInfo(path)
+		}
+	}
+	required := map[string]bool{}
+	for _, jar := range enabledJars(serverDir) {
+		for _, id := range jar.requires {
+			required[id] = true
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for name, jar := range pending {
+			if !slices.ContainsFunc(jar.ids, func(id string) bool { return required[id] }) {
+				continue
+			}
+			if err := SetEnabled(serverDir, KindMods, name, true); err != nil {
+				return err
+			}
+			for _, id := range jar.requires {
+				required[id] = true
+			}
+			delete(pending, name)
+			changed = true
 		}
 	}
 	return nil

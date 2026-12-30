@@ -27,6 +27,12 @@ func Download(url string, destinationPath string) error {
 }
 
 func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
+	return DownloadLimited(url, destinationPath, algo, expectedHex, 0)
+}
+
+// DownloadLimited corta si pasa de max bytes: el tamaño que declara quien publica
+// el archivo no es de fiar. cero es sin limite
+func DownloadLimited(url, destinationPath, algo, expectedHex string, max int64) error {
 	logx.Info("Descargando desde: %s", url)
 
 	response, err := http.Get(url)
@@ -54,7 +60,7 @@ func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
 	defer os.Remove(partPath)
 
 	progressReader := &ProgressReader{
-		Reader: response.Body,
+		Reader: limited(response.Body, max),
 		Total:  response.ContentLength,
 		Path:   destinationPath,
 	}
@@ -86,6 +92,26 @@ func DownloadVerified(url, destinationPath, algo, expectedHex string) error {
 		logx.Detail("Checksum %s verificado.", algo)
 	}
 	return os.Rename(partPath, destinationPath)
+}
+
+func limited(body io.Reader, max int64) io.Reader {
+	if max <= 0 {
+		return body
+	}
+	return &limitedReader{body, max}
+}
+
+type limitedReader struct {
+	io.Reader
+	left int64
+}
+
+func (l *limitedReader) Read(p []byte) (int, error) {
+	n, err := l.Reader.Read(p)
+	if l.left -= int64(n); l.left < 0 {
+		return n, i18n.Static("la descarga pesa más de lo declarado")
+	}
+	return n, err
 }
 
 func newHasher(algo string) (hash.Hash, error) {

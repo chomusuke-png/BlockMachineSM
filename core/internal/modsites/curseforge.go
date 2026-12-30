@@ -70,6 +70,7 @@ func (p cursePagination) more() bool { return p.Count > 0 && p.Index+p.Count < p
 
 type curseMod struct {
 	ID      int    `json:"id"`
+	Class   int    `json:"classId"`
 	Name    string `json:"name"`
 	Slug    string `json:"slug"`
 	Summary string `json:"summary"`
@@ -163,6 +164,7 @@ type curseFile struct {
 	ID          int       `json:"id"`
 	DisplayName string    `json:"displayName"`
 	Name        string    `json:"fileName"`
+	Mod         int       `json:"modId"`
 	Release     int       `json:"releaseType"`
 	Date        time.Time `json:"fileDate"`
 	Size        int64     `json:"fileLength"`

@@ -183,6 +183,7 @@ function Header({
           {instance.status.state === 'running' && <span className="muted shadow">{uptime(instance.status.started_at, now)}</span>}
           {instance.loaderType && (
             <span className="shadow" style={{ color: 'var(--gold)' }}>
+              {instance.modpack && `${instance.modpack.name} ${instance.modpack.version ?? ''} · `}
               {instance.loaderType} {instance.mcVersion} {instance.loaderVersion ? `· ${instance.loaderVersion}` : ''}
             </span>
           )}

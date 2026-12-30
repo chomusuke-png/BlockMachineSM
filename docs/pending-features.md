@@ -49,13 +49,9 @@ Instalarlos y activarlos como los plugins, en cada [mundo](web-panel.md#mundos).
 
 A tener en cuenta: van dentro del mundo, así que al cambiar de mundo cambian también, y los que agregan terreno solo se notan en zonas nuevas.
 
-## Importar un modpack
+## Actualizar un modpack
 
-Crear una instancia a partir de un modpack, desde el primer paso del asistente: "Desde cero" o "Desde un modpack".
-
-1. Modrinth: buscarlo ahí mismo o subir un `.mrpack`. El archivo dice el loader, la versión y qué mods van en el servidor, así que se completan solos el nombre y el icono, y el paso Servidor no aparece.
-2. CurseForge: su API pide una clave, y algunos mods no dejan que otros programas los descarguen.
-3. Actualizarlo a otra versión sin perder el mundo, con la [copia automática](backups.md#copias-automáticas) de por medio.
+Pasar un servidor creado [desde un modpack](web-panel.md#desde-un-modpack) a otra versión sin perder el mundo, con la [copia automática](backups.md#copias-automáticas) de por medio. Hay que distinguir los mods del pack de los que se agregaron después, y no pisar la configuración que se haya cambiado.
 
 ## Sonido al encender un servidor
 

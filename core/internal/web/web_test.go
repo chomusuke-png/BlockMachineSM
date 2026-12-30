@@ -149,6 +149,7 @@ func setup(t *testing.T) (*Server, *fakeServers, *client) {
 	t.Cleanup(func() { panel.Close() })
 	panel.saveTimeout = 50 * time.Millisecond
 	panel.ops = operations{
+		resolveInstall: func(req service.InstallRequest) (service.Plan, error) { return service.Plan{}, nil },
 		install: func(dir string, req service.InstallRequest, _ string) (*instance.InstanceMeta, error) {
 			if req.LoaderType == "falla" {
 				return nil, i18n.NewError("loader.unknown", i18n.Params{"loader": req.LoaderType})

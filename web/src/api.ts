@@ -119,7 +119,7 @@ export interface Job {
   state: 'running' | 'succeeded' | 'failed'
   error?: ApiErrorBody
   warning?: ApiErrorBody
-  progress?: { step?: 'download' | 'waiting' | 'warning' | 'restarting'; file: string; read: number; total: number }
+  progress?: { step?: 'download' | 'waiting' | 'warning' | 'restarting' | 'modpack'; file: string; read: number; total: number; done?: number; count?: number }
   started_at: string
   finished_at?: string
 }
@@ -187,6 +187,9 @@ export interface Instance {
   openPort: boolean
   port?: number
   javaPath?: string
+  modpack?: { name: string; version?: string; page?: string }
+  // se corto a la mitad: al instalar sigue con lo que falta
+  modpackPending: boolean
   installed: boolean
   propertiesReady: boolean
   eulaAccepted: boolean
@@ -402,6 +405,47 @@ export interface PluginResults {
   hits: PluginHit[]
   more: boolean
   curseforge?: 'no_key' | 'bad_key'
+}
+
+export type PackSource = 'modrinth' | 'curseforge'
+
+export interface PackHit {
+  source: PackSource
+  id: string
+  title: string
+  description: string
+  author?: string
+  icon?: string
+  url: string
+  downloads: number
+  loaders: string[]
+  mcVersion?: string
+  external: boolean
+}
+
+export interface PackVersion {
+  id: string
+  name: string
+  date: string
+  channel?: string
+  mcVersions: string[]
+}
+
+export interface Pack {
+  id: string
+  name: string
+  version: string
+  loader: string
+  loaderVersion: string
+  mcVersion: string
+  mods: number
+  optional: number
+  clientOnly: number
+  bytes: number
+  // con los opcionales
+  allBytes: number
+  manual: { name: string; title?: string; url?: string; ready: boolean }[]
+  properties?: Partial<PropertiesForm>
 }
 
 export interface FileEntry {
@@ -677,7 +721,17 @@ export const api = {
     request<void>('DELETE', `/api/instances/${encode(name)}`, { confirm }),
   updateSettings: (name: string, settings: { ramGB?: number; tunnel?: string; domain?: string; tunnelAddress?: string; openPort?: boolean; port?: number }) =>
     request<Instance>('PATCH', `/api/instances/${encode(name)}/settings`, settings),
-  install: (name: string, body: ServerChoice & { properties?: PropertiesForm; acceptEula?: boolean; skipBackup?: boolean }) =>
+  searchPacks: (source: PackSource, text: string, page: number) =>
+    request<{ hits: PackHit[]; more: boolean; curseforge?: PluginResults['curseforge'] }>('GET', `/api/modpacks/search?${new URLSearchParams({ source, q: text, page: String(page) })}`),
+  packVersions: (source: PackSource, id: string) => request<{ versions: PackVersion[]; more: boolean }>('GET', `/api/modpacks/${source}/${encode(id)}/versions`),
+  openPack: (source: PackSource, id: string, version = '') => request<Pack>('POST', `/api/modpacks/${source}/${encode(id)}/open${version ? `?version=${encode(version)}` : ''}`),
+  uploadPack: (file: File, onProgress: (sent: number) => void, signal: AbortSignal) => uploadFile<Pack>('/api/modpacks/upload', file, onProgress, signal),
+  uploadPackFiles: (pack: string, files: File[]) => {
+    const form = new FormData()
+    for (const file of files) form.append('file', file, file.name)
+    return request<Pack>('POST', `/api/modpacks/${encode(pack)}/files`, form)
+  },
+  install: (name: string, body: ServerChoice & { modpack?: string; modpackOptional?: boolean; properties?: PropertiesForm; acceptEula?: boolean; skipBackup?: boolean }) =>
     request<Job>('POST', `/api/instances/${encode(name)}/install`, body),
   repairJava: (name: string) => request<Job>('POST', `/api/instances/${encode(name)}/java/repair`),
   propertiesDefaults: (name: string) => request<PropertiesForm>('GET', `/api/instances/${encode(name)}/properties/defaults`),

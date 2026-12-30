@@ -18,6 +18,7 @@ import (
 	"minecraft-manager/internal/java"
 	"minecraft-manager/internal/launch"
 	"minecraft-manager/internal/lock"
+	"minecraft-manager/internal/modpack"
 	"minecraft-manager/internal/properties"
 	"minecraft-manager/internal/service"
 	"minecraft-manager/internal/skins"
@@ -25,6 +26,7 @@ import (
 )
 
 type operations struct {
+	resolveInstall    func(req service.InstallRequest) (service.Plan, error)
 	install           func(dir string, req service.InstallRequest, globalJava string) (*instance.InstanceMeta, error)
 	resolveJava       func(req java.Requirement, candidate string) (string, error)
 	mcVersions        func(loaderType string) (downloader.MCVersionList, error)
@@ -51,6 +53,7 @@ type operations struct {
 func defaultOperations() operations {
 	accounts := skins.New()
 	return operations{
+		resolveInstall:    service.ResolveInstall,
 		install:           service.InstallServer,
 		resolveJava:       java.ResolveAuto,
 		mcVersions:        downloader.MCVersionsFor,
@@ -90,6 +93,10 @@ type instanceView struct {
 	OpenPort      bool   `json:"openPort"`
 	Port          int    `json:"port,omitempty"`
 	JavaPath      string `json:"javaPath,omitempty"`
+
+	Modpack *instance.Modpack `json:"modpack,omitempty"`
+	// se corto a la mitad: al instalar sigue con lo que falta
+	ModpackPending bool `json:"modpackPending"`
 
 	Installed       bool `json:"installed"`
 	PropertiesReady bool `json:"propertiesReady"`
@@ -146,6 +153,10 @@ func (s *Server) view(summary instance.Summary, id identity, language string) in
 		PropertiesReady: properties.Exists(summary.Dir),
 		EULAAccepted:    eula.Accepted(summary.Dir),
 		Status:          visibleStatus(s.servers.Status(summary.Name), id, language),
+	}
+	view.Modpack = meta.Modpack
+	if _, plan, pending := modpack.Pending(summary.Dir); pending && meta.LoaderType == "" {
+		view.Modpack, view.ModpackPending = packOrigin(plan), true
 	}
 	view.Permissions = id.permissions(summary.Name)
 	view.Icon = iconVersion(summary.Dir)
@@ -383,6 +394,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		Properties    *propertiesBody `json:"properties"`
 		AcceptEULA    bool            `json:"acceptEula"`
 		SkipBackup    bool            `json:"skipBackup"`
+		Modpack       string          `json:"modpack"`
+		Optional      bool            `json:"modpackOptional"`
 	}
 	if err := readJSON(w, r, &body); err != nil {
 		writeError(w, r, err)
@@ -415,6 +428,15 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		LoaderType: body.LoaderType, MCVersion: body.MCVersion,
 		LoaderVersion: body.LoaderVersion, ArclightBase: body.ArclightBase,
 	}
+	pack, err := s.packFor(summary, body.Modpack, body.Optional)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if pack != nil {
+		request = service.InstallRequest{LoaderType: pack.plan.Pack.Loader, MCVersion: pack.plan.Pack.MCVersion, LoaderVersion: pack.plan.Pack.LoaderVersion}
+		audited(r).about("", strings.TrimSpace(pack.plan.Pack.Name+" "+pack.plan.Pack.Version))
+	}
 	job, err := s.lockedJob(summary, "install", languageOf(r), func(report func(JobProgress)) error {
 		// otra version puede convertir el mundo, y no hay vuelta atras
 		if !body.SkipBackup && summary.Meta != nil && summary.Meta.LoaderType != "" {
@@ -422,6 +444,15 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			report(JobProgress{})
 			if err := s.createBackup(summary, backup.CreateOptions{Kind: backup.KindBeforeInstall, Complete: true}, report); err != nil {
 				return i18n.Wrap(err, codeBackupBeforeInstall, i18n.Params{"error": err})
+			}
+		}
+		var missing []modpack.File
+		if pack != nil {
+			var err error
+			// el servidor va al final: mientras no este, la instancia figura sin
+			// instalar y se puede seguir
+			if missing, err = s.installPack(summary.Dir, pack, report); err != nil {
+				return err
 			}
 		}
 		defer watchDownloads(report, summary.Dir, java.RuntimesRootDir)()
@@ -441,9 +472,19 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			if err := properties.WriteInitial(summary.Dir, settings); err != nil {
 				return err
 			}
+			if pack != nil {
+				if err := applyPackProperties(summary.Dir, pack.plan.Pack, body.Properties.WorldType); err != nil {
+					return err
+				}
+			}
 		}
 		if body.AcceptEULA {
-			return eula.Accept(summary.Dir)
+			if err := eula.Accept(summary.Dir); err != nil {
+				return err
+			}
+		}
+		if pack != nil {
+			return finishPack(summary.Dir, pack.plan, missing)
 		}
 		return nil
 	})
@@ -494,7 +535,11 @@ func (s *Server) handlePropertiesDefaults(w http.ResponseWriter, r *http.Request
 	if summary.Meta != nil {
 		mcVersion = summary.Meta.MCVersion
 	}
-	writeJSON(w, http.StatusOK, defaultProperties(mcVersion, summary.Name))
+	defaults := defaultProperties(mcVersion, summary.Name)
+	if _, plan, pending := modpack.Pending(summary.Dir); pending {
+		packProperties(plan.Pack, &defaults)
+	}
+	writeJSON(w, http.StatusOK, defaults)
 }
 
 func (s *Server) handleNewPropertiesDefaults(w http.ResponseWriter, r *http.Request) {

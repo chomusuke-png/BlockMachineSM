@@ -32,6 +32,16 @@ func WorldTypeKeys() []string {
 	return keys
 }
 
+// WorldTypeKey es al reves que LevelType. ok es falso si es de un mod
+func WorldTypeKey(levelType string) (key string, ok bool) {
+	for _, wt := range worldTypes {
+		if strings.EqualFold(levelType, wt.modern) || strings.EqualFold(levelType, wt.legacy) || "minecraft:"+levelType == wt.modern {
+			return wt.key, true
+		}
+	}
+	return "", false
+}
+
 func LevelType(key, mcVersion string) (string, error) {
 	for _, wt := range worldTypes {
 		if wt.key == key {

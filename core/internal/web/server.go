@@ -14,6 +14,7 @@ import (
 	"minecraft-manager/internal/hangar"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/integration"
+	"minecraft-manager/internal/modpack"
 	"minecraft-manager/internal/modrinth"
 	"minecraft-manager/internal/modsites"
 	"minecraft-manager/internal/playitapi"
@@ -56,12 +57,15 @@ type Server struct {
 	playitWait     time.Duration
 	integrations   []integration.Integration
 	embeds         embeds
-	mux            *http.ServeMux
-	texturesDir    string
-	rules          map[string]access
-	updates        updateCache
-	restart        chan struct{}
-	resumed        *updateResult
+	packs          packShelf
+	// en los tests, en vez de los sitios de verdad
+	packFetch   modpack.Fetch
+	mux         *http.ServeMux
+	texturesDir string
+	rules       map[string]access
+	updates     updateCache
+	restart     chan struct{}
+	resumed     *updateResult
 	// cambia en cada arranque: el navegador sabe asi que ya atiende el nuevo
 	boot        string
 	updateWarn  time.Duration
@@ -95,7 +99,10 @@ func NewServer(store *config.Store, version string, servers Servers, databasePat
 	return s, nil
 }
 
-func (s *Server) Close() error { return s.auth.close() }
+func (s *Server) Close() error {
+	s.packs.clear()
+	return s.auth.close()
+}
 
 func (s *Server) SetupToken() string {
 	return s.auth.SetupToken()
@@ -147,6 +154,12 @@ func (s *Server) routes() {
 	handle("POST /api/catalog/domain/check", admin, s.handleCheckNewDomain)
 	handle("GET /api/catalog/port", admin, s.handlePort)
 	handle("GET /api/catalog/properties-defaults", admin, s.handleNewPropertiesDefaults)
+
+	handle("GET /api/modpacks/search", admin, s.handleSearchPacks)
+	handle("GET /api/modpacks/{source}/{project}/versions", admin, s.handlePackVersions)
+	handle("POST /api/modpacks/{source}/{project}/open", admin, s.handleOpenPack)
+	handle("POST /api/modpacks/upload", admin, s.handleUploadPack)
+	handle("POST /api/modpacks/{pack}/files", admin, s.handleUploadPackFiles)
 
 	handle("GET /api/instances", member, s.handleListInstances)
 	handle("GET /api/machine", member, s.handleMachine)

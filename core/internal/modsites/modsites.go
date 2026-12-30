@@ -1,6 +1,7 @@
 package modsites
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -41,6 +42,8 @@ type Version struct {
 	Compatible bool
 	File       File
 	Requires   []string
+	// solo en los modpacks
+	MCVersions []string
 }
 
 type File struct {
@@ -88,6 +91,24 @@ func getJSON(client *http.Client, address string, query url.Values, header http.
 	if err != nil {
 		return err
 	}
+	return doJSON(client, request, header, target)
+}
+
+func postJSON(client *http.Client, address string, body any, header http.Header, target any) error {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequest(http.MethodPost, address, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	header = header.Clone()
+	header.Set("Content-Type", "application/json")
+	return doJSON(client, request, header, target)
+}
+
+func doJSON(client *http.Client, request *http.Request, header http.Header, target any) error {
 	request.Header = header.Clone()
 	request.Header.Set("User-Agent", "minecraft-server-manager")
 	response, err := client.Do(request)

@@ -45,6 +45,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	quiet := []string{
 		"POST /api/setup", "POST /api/login", "POST /api/logout", "PUT /api/me/appearance", "POST /api/me/two-factor",
 		"POST /api/catalog/domain/check", "POST /api/instances/{name}/domain/check", "POST /api/instances/{name}/tabs/{integration}/open",
+		"POST /api/modpacks/{source}/{project}/open", "POST /api/modpacks/upload", "POST /api/modpacks/{pack}/files",
 	}
 	actions := []string{"account.login", "account.logout", "account.setup", "user.password", "user.two_factor_off"}
 	for action := range playerCommands {
