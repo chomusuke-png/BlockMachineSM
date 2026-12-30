@@ -402,8 +402,8 @@ func (s *Server) installPlugin(request pluginRequest, report func(JobProgress)) 
 
 	paths := make([]string, len(chosen))
 	for i, item := range chosen {
-		if item.release.size > mods.MaxUploadBytes {
-			return i18n.NewError("addon.too_large", i18n.Params{"maxMB": mods.MaxUploadBytes >> 20})
+		if err := mods.CheckSize(item.release.file, item.release.size, s.store.Get().MaxFile()); err != nil {
+			return err
 		}
 		folder := filepath.Join(temp, strconv.Itoa(i))
 		if err := os.Mkdir(folder, 0755); err != nil {

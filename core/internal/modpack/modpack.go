@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"minecraft-manager/internal/config"
 	"minecraft-manager/internal/files"
 	"minecraft-manager/internal/i18n"
 	"minecraft-manager/internal/mods"
@@ -33,6 +34,7 @@ const (
 	maxFiles      = 3000
 	maxEntries    = 100_000
 	maxTotalBytes = 20 << 30
+	maxFileBytes  = config.TopMaxFileMB << 20
 )
 
 type Format string
@@ -89,6 +91,8 @@ type Pack struct {
 
 // Sites es lo que hace falta preguntar afuera para leer un pack
 type Sites struct {
+	// lo que puede pesar cada archivo
+	MaxFileMB int
 	// CurseForge dice que es cada archivo de los que el zip solo da el numero
 	CurseForge func(ids []int) (map[int]File, error)
 	// NotForServers recibe sha1. si falla se sigue sin eso
@@ -120,7 +124,7 @@ func Read(archivePath string, sites Sites) (Pack, error) {
 	if len(pack.Files) > maxFiles {
 		return Pack{}, i18n.NewError(CodeTooLarge, nil)
 	}
-	if err := pack.check(); err != nil {
+	if err := pack.check(sites.MaxFileMB); err != nil {
 		return Pack{}, err
 	}
 	pack.guess(sites)
@@ -156,7 +160,8 @@ func loaderVersion(version, mcVersion string) string {
 }
 
 // check deja las rutas limpias y saca lo que no se usa en un servidor
-func (p *Pack) check() error {
+func (p *Pack) check(maxMB int) error {
+	heaviest := File{}
 	seen := map[string]bool{}
 	kept := p.Files[:0]
 	for _, file := range p.Files {
@@ -164,7 +169,7 @@ func (p *Pack) check() error {
 		if err != nil {
 			return err
 		}
-		if file.Size < 0 || file.Size > mods.MaxUploadBytes {
+		if file.Size < 0 {
 			return i18n.NewError(CodeTooLarge, nil)
 		}
 		file.Path = cleaned
@@ -175,10 +180,15 @@ func (p *Pack) check() error {
 		if clientFolder(cleaned) {
 			file.ClientOnly, file.Guessed, file.UnknownSide = true, false, false
 		}
+		// lo que no se baja no molesta. se dice el mas pesado, para que alcance con
+		// subir el limite una vez
+		if !file.Skipped(true) && file.Size > heaviest.Size {
+			heaviest = file
+		}
 		kept = append(kept, file)
 	}
 	p.Files = kept
-	return nil
+	return mods.CheckSize(heaviest.Name(), heaviest.Size, maxMB)
 }
 
 func (p *Pack) guess(sites Sites) {

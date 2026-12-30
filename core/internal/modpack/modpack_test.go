@@ -121,7 +121,7 @@ func TestAModrinthPackIsInstalled(t *testing.T) {
 		"overrides/server-icon.png":       "del pack",
 		"server-overrides/datapacks/.pon": "",
 	})
-	pack, err := Read(path, Sites{NotForServers: func(sums []string) (map[string]bool, error) {
+	pack, err := Read(path, Sites{MaxFileMB: 1024, NotForServers: func(sums []string) (map[string]bool, error) {
 		if len(sums) != 2 {
 			t.Errorf("solo se pregunta por los que no lo dicen, got %d", len(sums))
 		}
@@ -202,7 +202,7 @@ func TestAModrinthPackIsInstalled(t *testing.T) {
 
 func TestAFileThatIsGoneDoesNotStopTheRest(t *testing.T) {
 	path := zipOf(t, map[string]string{"modrinth.index.json": index(entry("mods/uno.jar", "uno", "required"), entry("mods/borrado.jar", "x", "required"))})
-	pack, err := Read(path, Sites{})
+	pack, err := Read(path, Sites{MaxFileMB: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestDiscardingRemovesOnlyWhatThePackLeft(t *testing.T) {
 		"modrinth.index.json":    index(entry("mods/uno.jar", "uno", "required"), entry("mods/dos.jar", "dos", "required")),
 		"overrides/config/sub/a": "a", "overrides/server-icon.png": "x", "overrides/instance.json": "{}",
 	})
-	pack, err := Read(path, Sites{})
+	pack, err := Read(path, Sites{MaxFileMB: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,6 +263,26 @@ func TestDiscardingRemovesOnlyWhatThePackLeft(t *testing.T) {
 	}
 }
 
+func TestTheHeaviestFileHasToFit(t *testing.T) {
+	sized := func(path, server string, size int) map[string]any {
+		file := entry(path, "x", server)
+		file["fileSize"] = size << 20
+		return file
+	}
+	path := zipOf(t, map[string]string{"modrinth.index.json": index(
+		sized("mods/musica.jar", "required", 300), sized("mods/pixelmon.jar", "required", 390),
+		sized("mods/cliente.jar", "unsupported", 900), sized("resourcepacks/hd.zip", "required", 900),
+	)})
+	_, err := Read(path, Sites{MaxFileMB: 256})
+	var translatable *i18n.Error
+	if !errors.As(err, &translatable) || translatable.Code != "addon.too_heavy" || translatable.Params["file"] != "pixelmon.jar" || translatable.Params["sizeMB"] != int64(390) {
+		t.Errorf("got %+v", translatable)
+	}
+	if _, err := Read(path, Sites{MaxFileMB: 390}); err != nil {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestDangerousPacksAreRejected(t *testing.T) {
 	good := entry("mods/a.jar", "a", "required")
 	with := func(change func(file map[string]any)) string {
@@ -283,11 +303,11 @@ func TestDangerousPacksAreRejected(t *testing.T) {
 		"usuario en la url":   {map[string]string{"modrinth.index.json": with(func(f map[string]any) { f["downloads"] = []string{"https://cdn.modrinth.com@malo.com/a.jar"} })}, CodeUnsafe},
 		"sin cifrar":          {map[string]string{"modrinth.index.json": with(func(f map[string]any) { f["downloads"] = []string{"http://cdn.modrinth.com/a.jar"} })}, CodeUnsafe},
 		"sin checksum":        {map[string]string{"modrinth.index.json": with(func(f map[string]any) { delete(f, "hashes") })}, CodeUnsafe},
-		"enorme":              {map[string]string{"modrinth.index.json": with(func(f map[string]any) { f["fileSize"] = int64(1) << 40 })}, CodeTooLarge},
+		"enorme":              {map[string]string{"modrinth.index.json": with(func(f map[string]any) { f["fileSize"] = int64(1)<<30 + 1 })}, "addon.too_heavy"},
 		"configuracion fuera": {map[string]string{"modrinth.index.json": index(good), "overrides/../../a": "a"}, CodeUnsafe},
 		"sin loader":          {map[string]string{"modrinth.index.json": `{"name":"a","dependencies":{"minecraft":"1.21.1"}}`}, CodeNoLoader},
 	} {
-		if _, err := Read(zipOf(t, test.files), Sites{}); code(err) != test.want {
+		if _, err := Read(zipOf(t, test.files), Sites{MaxFileMB: 1024}); code(err) != test.want {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
@@ -311,10 +331,10 @@ func TestACurseForgePackIsInstalled(t *testing.T) {
 			"files":[{"projectID":1,"fileID":11,"required":true},{"projectID":2,"fileID":22,"required":true},{"projectID":3,"fileID":33,"required":false},{"projectID":4,"fileID":44,"required":true},{"projectID":5,"fileID":55,"required":true}]}`,
 		"extra/config/a.toml": "a",
 	})
-	if _, err := Read(path, Sites{CurseForge: func([]int) (map[int]File, error) { return nil, i18n.NewError("sin.clave", nil) }}); code(err) != "sin.clave" {
+	if _, err := Read(path, Sites{MaxFileMB: 1024, CurseForge: func([]int) (map[int]File, error) { return nil, i18n.NewError("sin.clave", nil) }}); code(err) != "sin.clave" {
 		t.Fatalf("got %v", err)
 	}
-	pack, err := Read(path, Sites{CurseForge: func(ids []int) (map[int]File, error) {
+	pack, err := Read(path, Sites{MaxFileMB: 1024, CurseForge: func(ids []int) (map[int]File, error) {
 		if !slices.Equal(ids, []int{11, 22, 33, 44, 55}) {
 			t.Errorf("got %v", ids)
 		}

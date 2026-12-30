@@ -147,7 +147,7 @@ func (s Staged) AddManual(pack Pack, name string, content io.Reader) error {
 	}
 	defer os.Remove(temporary.Name())
 	hasher := sha1.New()
-	_, err = io.Copy(io.MultiWriter(temporary, hasher), io.LimitReader(content, mods.MaxUploadBytes+1))
+	_, err = io.Copy(io.MultiWriter(temporary, hasher), io.LimitReader(content, maxFileBytes+1))
 	if closeErr := temporary.Close(); err == nil {
 		err = closeErr
 	}
@@ -191,7 +191,7 @@ func FetchModrinth(file File, destination string) error {
 		if sum == "" || !allowedURL(address) {
 			continue
 		}
-		failure := httpx.DownloadLimited(address, destination, algo, sum, mods.MaxUploadBytes)
+		failure := httpx.DownloadLimited(address, destination, algo, sum, maxFileBytes)
 		if failure == nil {
 			return nil
 		}

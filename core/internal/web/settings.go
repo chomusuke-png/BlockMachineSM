@@ -19,6 +19,7 @@ type settingsView struct {
 	JavaPath           string `json:"javaPath"`
 	RAMGB              int    `json:"ramGB"`
 	MinRAMGB           int    `json:"minRamGB"`
+	MaxFileMB          int    `json:"maxFileMB"`
 	Language           string `json:"language"`
 	SystemLanguage     string `json:"systemLanguage"`
 	DisableUpdateCheck bool   `json:"disableUpdateCheck"`
@@ -43,6 +44,7 @@ func (s *Server) settingsView() settingsView {
 		JavaPath:           cfg.JavaPath,
 		RAMGB:              cfg.RAMGB,
 		MinRAMGB:           cfg.MinRAMGB,
+		MaxFileMB:          cfg.MaxFile(),
 		Language:           cfg.Language,
 		SystemLanguage:     i18n.SystemLanguage(),
 		DisableUpdateCheck: cfg.DisableUpdateCheck,
@@ -73,6 +75,7 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 		JavaPath           *string `json:"javaPath"`
 		RAMGB              *int    `json:"ramGB"`
 		MinRAMGB           *int    `json:"minRamGB"`
+		MaxFileMB          *int    `json:"maxFileMB"`
 		Language           *string `json:"language"`
 		DisableUpdateCheck *bool   `json:"disableUpdateCheck"`
 		NgrokAuthToken     *string `json:"ngrokAuthToken"`
@@ -90,6 +93,7 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 	entry.changed("javaPath", body.JavaPath != nil)
 	entry.changed("ram", body.RAMGB != nil)
 	entry.changed("minRam", body.MinRAMGB != nil)
+	entry.changed("maxFile", body.MaxFileMB != nil)
 	entry.changed("language", body.Language != nil)
 	entry.changed("updateCheck", body.DisableUpdateCheck != nil)
 	entry.changed("ngrokToken", body.NgrokAuthToken != nil)
@@ -141,6 +145,12 @@ func (s *Server) handleUpdateSettingsGlobal(w http.ResponseWriter, r *http.Reque
 				return err
 			}
 			cfg.MinRAMGB = *body.MinRAMGB
+		}
+		if body.MaxFileMB != nil {
+			if *body.MaxFileMB < 1 || *body.MaxFileMB > config.TopMaxFileMB {
+				return i18n.NewError("settings.max_file_invalid", i18n.Params{"max": config.TopMaxFileMB})
+			}
+			cfg.MaxFileMB = *body.MaxFileMB
 		}
 		if body.Language != nil {
 			language := strings.TrimSpace(*body.Language)

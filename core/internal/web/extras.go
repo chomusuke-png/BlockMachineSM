@@ -131,7 +131,8 @@ func (s *Server) handleUploadAddon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, mods.MaxUploadBytes+1<<20)
+	maxMB := s.store.Get().MaxFile()
+	r.Body = http.MaxBytesReader(w, r.Body, int64(maxMB+1)<<20)
 	reader, err := r.MultipartReader()
 	if err != nil {
 		writeError(w, r, i18n.Wrap(err, codeBadRequest, i18n.Params{"error": err.Error()}))
@@ -144,14 +145,15 @@ func (s *Server) handleUploadAddon(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if err != nil {
-			writeError(w, r, uploadError(err))
+			writeError(w, r, uploadError(err, maxMB))
 			return
 		}
 		if part.FormName() != "file" {
 			continue
 		}
-		if err := mods.Save(summary.Dir, kind, part.FileName(), part); err != nil {
-			writeError(w, r, uploadError(err))
+		content := http.MaxBytesReader(w, part, int64(maxMB)<<20)
+		if err := mods.Save(summary.Dir, kind, part.FileName(), content); err != nil {
+			writeError(w, r, uploadError(err, maxMB))
 			return
 		}
 		if kind == mods.KindMods {
@@ -168,10 +170,10 @@ func (s *Server) handleUploadAddon(w http.ResponseWriter, r *http.Request) {
 	s.handleListAddons(w, r)
 }
 
-func uploadError(err error) error {
+func uploadError(err error, maxMB int) error {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		return i18n.NewError("addon.too_large", i18n.Params{"maxMB": mods.MaxUploadBytes >> 20})
+		return i18n.NewError("addon.too_large", i18n.Params{"maxMB": maxMB})
 	}
 	var translatable *i18n.Error
 	if errors.As(err, &translatable) {

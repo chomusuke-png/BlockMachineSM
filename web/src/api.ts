@@ -324,6 +324,7 @@ export interface Settings {
   javaPath: string
   ramGB: number
   minRamGB: number
+  maxFileMB: number
   language: string
   systemLanguage: string
   disableUpdateCheck: boolean

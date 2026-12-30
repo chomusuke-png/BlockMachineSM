@@ -10,6 +10,7 @@ Se genera al lado del ejecutable la primera vez. Casi todo se puede cambiar tamb
 | `jar_name` | Nombre del jar del servidor dentro de cada instancia. Por defecto `server.jar`. |
 | `min_ram_gb` | Uso mínimo de memoria, en GB, para las instancias que no tienen uno propio: con cuánta empieza el servidor, que crece hasta el máximo si lo necesita. Vacío o 0 reserva todo el máximo desde el inicio. |
 | `ram_gb` | Uso máximo de memoria, en GB, para las instancias que no tienen uno propio. Por defecto 4. Es la del juego: Java usa algo más aparte, unos 2 GB con mods. |
+| `max_file_mb` | Cuánto puede pesar cada mod o plugin, en MB, en los modpacks y en Complementos. Por defecto 1024, y como mucho 2048. |
 | `playit_path` | Dónde está, o se va a descargar, Playit. |
 | `ngrok_path` | Dónde está, o se va a descargar, ngrok. |
 | `ngrok_authtoken` | Token de tu cuenta de ngrok. Sin él, ninguna instancia puede usar ngrok. |

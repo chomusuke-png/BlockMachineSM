@@ -342,8 +342,8 @@ func (s *Server) installMod(site modsites.Site, request modRequest, report func(
 		if err := mods.CheckName(file.Name); err != nil {
 			return err
 		}
-		if file.Size > mods.MaxUploadBytes {
-			return i18n.NewError("addon.too_large", i18n.Params{"maxMB": mods.MaxUploadBytes >> 20})
+		if err := mods.CheckSize(file.Name, file.Size, s.store.Get().MaxFile()); err != nil {
+			return err
 		}
 		folder := filepath.Join(temp, strconv.Itoa(i))
 		if err := os.Mkdir(folder, 0755); err != nil {

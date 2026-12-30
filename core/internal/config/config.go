@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"minecraft-manager/internal/approot"
 	"minecraft-manager/internal/private"
@@ -13,6 +14,7 @@ type Config struct {
 	JarName          string `json:"jar_name"`
 	RAMGB            int    `json:"ram_gb"`
 	MinRAMGB         int    `json:"min_ram_gb,omitempty"`
+	MaxFileMB        int    `json:"max_file_mb,omitempty"`
 	PlayitPath       string `json:"playit_path"`
 	NgrokPath        string `json:"ngrok_path"`
 	NgrokAuthToken   string `json:"ngrok_authtoken,omitempty"`
@@ -23,6 +25,17 @@ type Config struct {
 	DisabledIntegrations []string `json:"disabled_integrations,omitempty"`
 	DisableUpdateCheck   bool     `json:"disable_update_check,omitempty"`
 	Language             string   `json:"language,omitempty"`
+}
+
+const (
+	defaultMaxFileMB = 1024
+	// lo mas que acepta de una vez cualquier subida del panel
+	TopMaxFileMB = 2048
+)
+
+// MaxFile es cuanto puede pesar cada mod o plugin, en MB
+func (c *Config) MaxFile() int {
+	return min(cmp.Or(c.MaxFileMB, defaultMaxFileMB), TopMaxFileMB)
 }
 
 func DefaultConfig() *Config {

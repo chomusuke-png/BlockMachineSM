@@ -188,6 +188,7 @@ var statusFor = map[string]int{
 	codePlayitNotFound:               http.StatusConflict,
 	codePlayitNothing:                http.StatusConflict,
 	"addon.not_found":                http.StatusNotFound,
+	"addon.too_heavy":                http.StatusRequestEntityTooLarge,
 	"addon.too_large":                http.StatusRequestEntityTooLarge,
 	"properties.missing":             http.StatusConflict,
 	"addon.upload_failed":            http.StatusInternalServerError,

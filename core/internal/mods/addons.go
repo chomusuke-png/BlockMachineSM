@@ -49,9 +49,13 @@ type Addon struct {
 
 const DisabledSuffix = ".disabled"
 
-// MaxUploadBytes es lo mas grande que se acepta subir: los modpacks traen
-// algunos mods de varias decenas de MB
-const MaxUploadBytes = 256 << 20
+// CheckSize es para cuando se sabe cuanto pesa antes de bajarlo
+func CheckSize(name string, size int64, maxMB int) error {
+	if size <= int64(maxMB)<<20 {
+		return nil
+	}
+	return i18n.NewError("addon.too_heavy", i18n.Params{"file": name, "sizeMB": (size + 1<<20 - 1) >> 20, "maxMB": maxMB})
+}
 
 func List(serverDir string, kind Kind) ([]Addon, error) {
 	entries, err := os.ReadDir(filepath.Join(serverDir, string(kind)))
@@ -114,15 +118,12 @@ func Save(serverDir string, kind Kind, name string, content io.Reader) error {
 	}
 	defer os.Remove(temp.Name())
 
-	written, err := io.Copy(temp, io.LimitReader(content, MaxUploadBytes+1))
+	_, err = io.Copy(temp, content)
 	if closeErr := temp.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
 		return err
-	}
-	if written > MaxUploadBytes {
-		return i18n.NewError("addon.too_large", i18n.Params{"maxMB": MaxUploadBytes >> 20})
 	}
 
 	// uno desactivado con el mismo nombre quedaria duplicado

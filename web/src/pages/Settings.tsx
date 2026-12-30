@@ -76,6 +76,7 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
   const [javaPath, setJavaPath] = useState(settings.javaPath)
   const [ram, setRam] = useState(settings.ramGB)
   const [minRam, setMinRam] = useState(settings.minRamGB)
+  const [maxFile, setMaxFile] = useState(settings.maxFileMB)
   const [language, setLanguage] = useState(settings.language)
   const [backupsPath, setBackupsPath] = useState(settings.backupsPath)
   const [updateCheck, setUpdateCheck] = useState(!settings.disableUpdateCheck)
@@ -92,6 +93,7 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
           javaPath,
           ramGB: ram,
           minRamGB: minRam,
+          maxFileMB: maxFile,
           language,
           backupsPath,
           disableUpdateCheck: !updateCheck,
@@ -117,14 +119,14 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
             {t('global.saved')}
           </div>
         )}
+        <div className="form-row">
+          <label htmlFor="java-path">{t('global.javaPath')}</label>
+          <input id="java-path" className="field" value={javaPath} onChange={(e) => setJavaPath(e.target.value)} aria-describedby="java-path-hint" />
+          <span id="java-path-hint" className="muted small">
+            {t('global.javaPathHint')}
+          </span>
+        </div>
         <div className="grid-2">
-          <div className="form-row" style={{ gridColumn: '1 / -1' }}>
-            <label htmlFor="java-path">{t('global.javaPath')}</label>
-            <input id="java-path" className="field" value={javaPath} onChange={(e) => setJavaPath(e.target.value)} aria-describedby="java-path-hint" />
-            <span id="java-path-hint" className="muted small">
-              {t('global.javaPathHint')}
-            </span>
-          </div>
           <RamFields id="global" program min={minRam} max={ram} onMin={setMinRam} onMax={setRam} />
         </div>
         <h3 className="shadow">{t('program.backups')}</h3>
@@ -151,6 +153,22 @@ function ProgramForm({ settings, onSaved }: { settings: Settings; onSaved: (sett
               <option value="es">{t('language.es')}</option>
               <option value="en">{t('language.en')}</option>
             </select>
+          </div>
+          <div className="form-row">
+            <label htmlFor="max-file">{t('global.maxFile')}</label>
+            <input
+              id="max-file"
+              type="number"
+              min={1}
+              max={2048}
+              className="field"
+              value={maxFile}
+              onChange={(e) => setMaxFile(Number(e.target.value))}
+              aria-describedby="max-file-hint"
+            />
+            <span id="max-file-hint" className="muted small">
+              {t('global.maxFileHint')}
+            </span>
           </div>
         </div>
         <label className="check">

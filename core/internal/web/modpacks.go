@@ -355,6 +355,7 @@ func sweepPacks(temp string, now time.Time) {
 
 func (s *Server) packSites() modpack.Sites {
 	return modpack.Sites{
+		MaxFileMB: s.store.Get().MaxFile(),
 		CurseForge: func(ids []int) (map[int]modpack.File, error) {
 			site, ok := s.modSites[siteCurseForge].(*modsites.CurseForge)
 			if !ok || s.curseForgeKey() == "" {
