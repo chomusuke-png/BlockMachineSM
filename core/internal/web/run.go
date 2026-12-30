@@ -7,9 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"os/signal"
-	"syscall"
 	"time"
 
 	"minecraft-manager/internal/approot"
@@ -17,6 +15,7 @@ import (
 	"minecraft-manager/internal/logx"
 	"minecraft-manager/internal/playit"
 	"minecraft-manager/internal/relaunch"
+	"minecraft-manager/internal/shutdown"
 	"minecraft-manager/internal/supervisor"
 )
 
@@ -105,8 +104,7 @@ func Run(cfg *config.Config, version string, args []string) error {
 		}
 	}()
 
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	signals := shutdown.Signals()
 	defer signal.Stop(signals)
 
 	restarting := false

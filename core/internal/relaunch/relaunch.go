@@ -9,12 +9,12 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"minecraft-manager/internal/approot"
 	"minecraft-manager/internal/logx"
 	"minecraft-manager/internal/selfupdate"
+	"minecraft-manager/internal/shutdown"
 )
 
 // Err es que el panel cerro para abrir otra version
@@ -91,8 +91,7 @@ func Again() int {
 		logx.Error("No se pudo volver a abrir el panel: %v", err)
 		return 1
 	}
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	signals := shutdown.Signals()
 	defer signal.Stop(signals)
 
 	return keepOpen(self, os.Args[1:], signals, readyTimeout)

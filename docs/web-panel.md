@@ -1,6 +1,6 @@
 # El panel web
 
-Se abre con `msm serve` y queda en `http://127.0.0.1:8080`. Los servidores que inicies desde él siguen corriendo mientras el panel esté abierto; `Ctrl+C` en esa consola los detiene a todos guardando los mundos.
+Se abre con `msm serve` y queda en `http://127.0.0.1:8080`. Los servidores que inicies desde él siguen corriendo mientras el panel esté abierto; `Ctrl+C` en esa consola, o cerrarla, los detiene a todos guardando los mundos. En Linux, para que sigan corriendo al cerrar la terminal, ábrelo con `nohup`.
 
 Para usarlo desde otro dispositivo, ver [Acceso remoto](remote-access.md).
 

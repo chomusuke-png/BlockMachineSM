@@ -120,7 +120,10 @@ func (s *MismatchSniffer) Write(p []byte) (int, error) {
 		}
 	}
 	s.mu.Unlock()
-	return s.Out.Write(p)
+	// si la terminal ya se cerro no hay donde mostrarlo, pero hay que seguir leyendo
+	// a Java mientras guarda: con un error se le cortaria la salida
+	_, _ = s.Out.Write(p)
+	return len(p), nil
 }
 
 func (s *MismatchSniffer) Detected() bool {

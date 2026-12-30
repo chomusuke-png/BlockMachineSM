@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"strings"
-	"syscall"
 	"time"
 
 	"minecraft-manager/internal/config"
@@ -17,6 +16,7 @@ import (
 	"minecraft-manager/internal/java"
 	"minecraft-manager/internal/launch"
 	"minecraft-manager/internal/logx"
+	"minecraft-manager/internal/shutdown"
 )
 
 type Runner struct {
@@ -61,8 +61,8 @@ func (r *Runner) Start(instanceDir string) {
 	ramGB := r.resolveRAM(meta)
 	javaArgs := r.buildJavaArgs(meta, ramGB)
 
-	signalChannel := make(chan os.Signal, 1)
-	signal.Notify(signalChannel, os.Interrupt, syscall.SIGTERM)
+	signalChannel := shutdown.Signals()
+	defer signal.Stop(signalChannel)
 
 	for {
 		logx.Info("INICIANDO SERVIDOR (%dGB RAM) en '%s'...", ramGB, instanceDir)
