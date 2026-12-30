@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { noticeKinds, noticeOn, setNoticeOn } from '../notices'
+import { noticeGroups, noticeOn, setNoticeOn } from '../notices'
 import { useSession } from '../session'
 
 export function NoticeSettings() {
   const { t } = useTranslation()
   const { admin } = useSession()
-  const kinds = noticeKinds.filter(({ kind }) => admin || !['disk', 'update'].includes(kind))
-  const read = () => kinds.map(({ kind }) => kind).filter(noticeOn)
+  const groups = noticeGroups.filter((group) => admin || !group.admin)
+  const read = () => groups.flatMap(({ kinds }) => kinds).map(({ kind }) => kind).filter(noticeOn)
   const [on, setOn] = useState<string[]>(read)
 
   function toggle(kind: string, value: boolean) {
@@ -23,12 +23,20 @@ export function NoticeSettings() {
         <p className="muted" style={{ margin: 0 }}>
           {t('notices.intro')}
         </p>
-        <div className="grid-2 grid-free" style={{ rowGap: 0 }}>
-          {kinds.map(({ kind, label }) => (
-            <label key={kind} className="check">
-              <input type="checkbox" checked={on.includes(kind)} onChange={(event) => toggle(kind, event.target.checked)} />
-              {t(label)}
-            </label>
+        <div className="notice-groups">
+          {groups.map(({ title, kinds }) => (
+            <div key={title} className="file-list" role="group" aria-label={t(title)}>
+              <h3 className="shadow">{t(title)}</h3>
+              {kinds.map(({ kind, label, integration }) => (
+                <label key={kind} className="slot check integration-row">
+                  <input type="checkbox" checked={on.includes(kind)} onChange={(event) => toggle(kind, event.target.checked)} />
+                  <span className="connection-name">
+                    <strong>{t(label)}</strong>
+                    <span className="muted small">{integration ? t('notices.about.integration', { name: t(`${kind}.title`) }) : t(`notices.about.${kind}`)}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           ))}
         </div>
       </div>
